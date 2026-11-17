@@ -18,7 +18,11 @@ export function useReaderDimensions() {
 export function ReaderSafeArea({
   children,
   protectBottom = false,
-}: React.PropsWithChildren<{ protectBottom?: boolean }>) {
+  illustrationOnlyInLandscape = false,
+}: React.PropsWithChildren<{
+  protectBottom?: boolean;
+  illustrationOnlyInLandscape?: boolean;
+}>) {
   const [size, setSize] = useState<Size | null>(null);
   const [notchSide, setNotchSide] = useState<'left' | 'right' | null>(null);
   useEffect(() => {
@@ -69,23 +73,36 @@ export function ReaderSafeArea({
       {Platform.OS === 'web' ? (
         <div
           data-reader-safe-area="true"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            flex: 1,
-            minHeight: 0,
-            minWidth: 0,
-            position: 'relative',
-            boxSizing: 'border-box',
-            paddingTop: 'env(safe-area-inset-top, 0px)',
-            paddingRight:
-              notchSide === 'left' ? 0 : 'env(safe-area-inset-right, 0px)',
-            paddingBottom: protectBottom
-              ? 'env(safe-area-inset-bottom, 0px)'
-              : 0,
-            paddingLeft:
-              notchSide === 'right' ? 0 : 'env(safe-area-inset-left, 0px)',
-          }}
+          data-illustration-safe={
+            illustrationOnlyInLandscape ? 'true' : undefined
+          }
+          style={
+            {
+              display: 'flex',
+              flexDirection: 'column',
+              flex: 1,
+              minHeight: 0,
+              minWidth: 0,
+              position: 'relative',
+              boxSizing: 'border-box',
+              paddingTop:
+                'var(--ft-preview-safe-top, env(safe-area-inset-top, 0px))',
+              '--ft-notch-right':
+                notchSide === 'left'
+                  ? '0px'
+                  : 'var(--ft-preview-safe-right, env(safe-area-inset-right, 0px))',
+              '--ft-notch-left':
+                notchSide === 'right'
+                  ? '0px'
+                  : 'var(--ft-preview-safe-left, env(safe-area-inset-left, 0px))',
+              paddingRight:
+                'var(--ft-scene-padding-right, var(--ft-notch-right))',
+              paddingBottom: protectBottom
+                ? 'var(--ft-preview-safe-bottom, env(safe-area-inset-bottom, 0px))'
+                : 0,
+              paddingLeft: 'var(--ft-scene-padding-left, var(--ft-notch-left))',
+            } as React.CSSProperties
+          }
         >
           {content}
         </div>

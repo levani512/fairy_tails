@@ -114,6 +114,7 @@ export const manifestSchema = z.object({
   updatedAt: z.string().datetime(),
   language: languageSchema,
   title: z.string(),
+  description: z.string().optional(),
   pages: z.array(pageSchema).min(1).max(202),
   music: musicSchema.optional(),
   quiz: quizSchema.optional(),

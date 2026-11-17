@@ -288,8 +288,7 @@ function LobbyContent() {
     });
   };
   return (
-    <View style={{ flex: 1, backgroundColor: c.paper }}>
-      <Paper />
+    <View style={{ flex: 1 }}>
       <FlatList
         key={columns}
         numColumns={columns}
@@ -357,7 +356,7 @@ function LobbyContent() {
                 story.locked ? setSelected(story) : play(story, true)
               }
             />
-            {error && (
+            {!!error && (
               <View style={{ padding: 18, gap: 8 }}>
                 <Text style={s.body}>
                   You may be offline. Saved stories can still be opened.
@@ -366,7 +365,7 @@ function LobbyContent() {
                 <Button onPress={() => void load(false)}>Try again</Button>
               </View>
             )}
-            {downloadError && (
+            {!!downloadError && (
               <Text
                 accessibilityRole="alert"
                 style={{ color: '#A33', padding: 14 }}

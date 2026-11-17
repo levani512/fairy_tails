@@ -1,17 +1,26 @@
 {
   "expo": {
-    "name": "Fairytails",
+    "name": "FairyTails",
     "slug": "fairytails",
     "scheme": "fairytails",
     "version": "1.0.0",
+    "icon": "./assets/app-icon/icon.png",
     "orientation": "default",
     "userInterfaceStyle": "light",
-    "plugins": ["expo-router", "expo-audio", "expo-video"],
-    "web": { "bundler": "metro", "output": "single", "name": "Fairytails" },
+    "plugins": ["expo-router", ["expo-audio", {"microphonePermission": false}], "expo-video"],
+    "web": { "bundler": "metro", "output": "single", "name": "FairyTails" },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.fairytails.reader"
     },
-    "android": { "package": "com.fairytails.reader" }
+    "android": {
+      "package": "com.bebi.fairytails",
+      "versionCode": 1,
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app-icon/foreground.png",
+        "backgroundColor": "#FFF9EF"
+      }
+    }
   }
 }

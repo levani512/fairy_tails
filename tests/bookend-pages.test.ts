@@ -111,6 +111,7 @@ describe('story bookends', () => {
   it('wraps existing stories in silent cover/end pages without changing their content', async () => {
     const story = await toStory(doc, {} as any, true);
     const m = story.translations.en!.manifest;
+    expect(m.description).toBe(doc.description);
     expect(m.pages.map((p) => p.kind)).toEqual(['cover', undefined, 'end']);
     expect(m.pages[1].text).toBe('Hello');
     expect(m.pages[0].text).toBe('');

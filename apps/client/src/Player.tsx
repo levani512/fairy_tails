@@ -1,8 +1,22 @@
+import { useReaderSettings } from './reader-settings';
 import { storyPageLayout } from './reader-layout';
+import {
+  StoryDesign,
+  DesignScene,
+  DesignEnding,
+  captureTurningPage,
+} from './StoryDesign';
+import type { DesignOptions } from './StoryDesign.types';
 import { useReaderDimensions } from './ReaderSafeArea';
 import { ILLUSTRATION_ASPECT } from '../../../packages/shared/src/illustration';
 import { Text, Paper, Icon } from './Storybook';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   View,
   Text as NativeText,
@@ -11,9 +25,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { readerLayout, needsPhoneRotation } from './reader-layout';
+import { readerLayout } from './reader-layout';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import {
   useAudioPlayer,
@@ -176,7 +191,7 @@ function NarrationViewport({
 }
 export function AnimatedPage({
   page,
-  paused,
+  paused: playbackPaused,
   onNarrating,
   navigation,
   endingActions,
@@ -184,6 +199,9 @@ export function AnimatedPage({
   soundEffects,
   replayControl,
   onIllustrationAspect,
+  design,
+  onReplay,
+  onAutoNext,
 }: {
   page: Page;
   paused: boolean;
@@ -194,6 +212,9 @@ export function AnimatedPage({
   soundEffects: boolean;
   replayControl: React.ReactNode;
   onIllustrationAspect?: (aspect: number) => void;
+  design?: DesignOptions;
+  onReplay?: () => void;
+  onAutoNext?: () => void;
 }) {
   const { width, height } = useReaderDimensions();
   const [bounds, setBounds] = useState({ width, height });
@@ -212,6 +233,35 @@ export function AnimatedPage({
     }),
     status = useAudioPlayerStatus(narration);
   const [narrationPosition, setNarrationPosition] = useState(0);
+  const [turning, setTurning] = useState(
+    Platform.OS === 'web' && !!(design?.previousImage || design?.previousVideo),
+  );
+  // Keep video, narration, and page effects on the same paused timeline
+  // until the outgoing illustration has finished turning.
+  const paused = playbackPaused || turning;
+  const [narrationFinished, setNarrationFinished] = useState(false);
+  const autoNext = useRef(onAutoNext);
+  autoNext.current = onAutoNext;
+  useEffect(() => {
+    if (status.didJustFinish) setNarrationFinished(true);
+  }, [status.didJustFinish]);
+  useEffect(() => {
+    if (
+      !narrationFinished ||
+      !autoNarration ||
+      paused ||
+      !page.narration ||
+      !onAutoNext
+    )
+      return;
+    const timer = setTimeout(() => autoNext.current?.(), 3000);
+    return () => clearTimeout(timer);
+  }, [narrationFinished, autoNarration, paused, !!onAutoNext]);
+  const narrationStart = useRef(Date.now());
+  const finishTurn = useCallback(() => {
+    narrationStart.current = Date.now();
+    setTurning(false);
+  }, []);
   useEffect(() => {
     let frame: number;
     const update = () => {
@@ -228,6 +278,7 @@ export function AnimatedPage({
   });
   const [videoFailed, setVideoFailed] = useState(false),
     [error, setError] = useState('');
+  const [illustrationFailed, setIllustrationFailed] = useState(false);
   const effects = useRef<
       {
         player: ReturnType<typeof createAudioPlayer>;
@@ -242,6 +293,8 @@ export function AnimatedPage({
     pausedAt = useRef<number | null>(null);
   const effectsEnabled = useRef(soundEffects);
   effectsEnabled.current = soundEffects;
+  const effectsPaused = useRef(paused);
+  effectsPaused.current = paused;
   function stopEffects(animation?: boolean) {
     effects.current = effects.current.filter((effect) => {
       if (animation !== undefined && effect.animation !== animation)
@@ -252,7 +305,7 @@ export function AnimatedPage({
     });
   }
   function cue(indices: number[], animation: boolean) {
-    if (!effectsEnabled.current) return;
+    if (effectsPaused.current || !effectsEnabled.current) return;
     const cues = page.effects.filter((e) => e.animation === animation);
     indices.forEach((i) => {
       const effect = cues[i],
@@ -293,6 +346,10 @@ export function AnimatedPage({
     } else {
       if (pausedAt.current) {
         animationStart.current += Date.now() - pausedAt.current;
+        narrationStart.current += Math.max(
+          0,
+          Date.now() - Math.max(pausedAt.current, narrationStart.current),
+        );
         pausedAt.current = null;
         if (page.video) video.play();
         effects.current.forEach(({ player }) => player.play());
@@ -301,17 +358,23 @@ export function AnimatedPage({
   }, [paused]);
   useEffect(() => {
     narration.muted = !autoNarration;
-    if (!page.narration || !autoNarration || paused) {
+    if (
+      !page.narration ||
+      !autoNarration ||
+      paused ||
+      turning ||
+      narrationFinished
+    ) {
       narration.pause();
       return;
     }
     const remainingDelay = Math.max(
       0,
-      page.delayMs - (Date.now() - animationStart.current),
+      page.delayMs - (Date.now() - narrationStart.current),
     );
     const timer = setTimeout(() => narration.play(), remainingDelay);
     return () => clearTimeout(timer);
-  }, [autoNarration, paused, narration]);
+  }, [autoNarration, paused, narration, turning, narrationFinished]);
   useEffect(() => {
     if (!soundEffects) stopEffects();
   }, [soundEffects]);
@@ -324,6 +387,9 @@ export function AnimatedPage({
   useEffect(() => {
     if (paused) return;
     const timer = setInterval(() => {
+      // Do not consume cues while a turn or pause is blocking playback,
+      // even if a previously scheduled tick runs before effect cleanup.
+      if (effectsPaused.current) return;
       effects.current = effects.current.filter((effect) => {
         const done =
           effect.durationMs !== undefined &&
@@ -368,6 +434,66 @@ export function AnimatedPage({
         false,
       );
   }, [status.currentTime, paused, autoNarration]);
+  if (Platform.OS === 'web' && design)
+    return (
+      <DesignScene
+        {...design}
+        page={page}
+        position={narrationPosition}
+        enabled={autoNarration && !turning}
+        onTurnComplete={finishTurn}
+        replay={onReplay ?? (() => {})}
+        ending={endingActions}
+        error={error}
+        media={
+          <Animated.View
+            style={{
+              width: '100%',
+              height: '100%',
+              opacity: page.transition === 'fade' ? fade : 1,
+              transform:
+                page.transition === 'slide'
+                  ? [
+                      {
+                        translateX: fade.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [30, 0],
+                        }),
+                      },
+                    ]
+                  : [],
+            }}
+          >
+            {page.video && !videoFailed ? (
+              <VideoView
+                player={video}
+                crossOrigin="anonymous"
+                style={[
+                  reader.video,
+                  width >= height && { backgroundColor: '#FFFDF8' },
+                ]}
+                contentFit={width >= height ? 'contain' : 'cover'}
+                nativeControls={false}
+                playsInline
+                fullscreenOptions={{ enable: false }}
+                allowsPictureInPicture={false}
+              />
+            ) : (
+              <Image
+                source={
+                  illustrationFailed
+                    ? require('../assets/story-design/story-illustration.png')
+                    : (page.poster ?? page.illustration).url
+                }
+                onError={() => setIllustrationFailed(true)}
+                style={{ width: '100%', height: '100%' }}
+                contentFit={width >= height ? 'contain' : 'cover'}
+              />
+            )}
+          </Animated.View>
+        }
+      />
+    );
   if (stacked)
     return (
       <View
@@ -636,13 +762,37 @@ export function StoryPlayer({
 }) {
   const { width, height } = useReaderDimensions();
   const { stacked, wide, compact } = readerLayout(width, height, 16 / 9);
-  const rotatePhone = needsPhoneRotation(width, height);
-  const [autoNarration, setAutoNarration] = useState(true);
-  const [soundEffects, setSoundEffects] = useState(true);
-  const [backgroundMusic, setBackgroundMusic] = useState(true);
+  const {
+    settings: preferences,
+    ready: settingsReady,
+    update: updatePreferences,
+  } = useReaderSettings();
+  const { autoNarration, soundEffects, backgroundMusic } = preferences;
+  const setAutoNarration = (
+    value: boolean | ((previous: boolean) => boolean),
+  ) =>
+    updatePreferences({
+      autoNarration: typeof value === 'function' ? value(autoNarration) : value,
+    });
+  const setSoundEffects = (value: boolean | ((previous: boolean) => boolean)) =>
+    updatePreferences({
+      soundEffects: typeof value === 'function' ? value(soundEffects) : value,
+    });
+  const setBackgroundMusic = (
+    value: boolean | ((previous: boolean) => boolean),
+  ) =>
+    updatePreferences({
+      backgroundMusic:
+        typeof value === 'function' ? value(backgroundMusic) : value,
+    });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fullscreenHint, setFullscreenHint] = useState('');
   const [replay, setReplay] = useState(0);
+  const [turn, setTurn] = useState<{
+    previousImage?: string;
+    previousVideo?: { url: string; time: number };
+    backwards: boolean;
+  }>();
   const [quizOpen, setQuizOpen] = useState(false);
   const [illustrationAspect, setIllustrationAspect] =
     useState(ILLUSTRATION_ASPECT);
@@ -672,6 +822,12 @@ export function StoryPlayer({
     });
     return () => sub.remove();
   }, []);
+  const advancePage = () => {
+    if (leaving || index >= manifest.pages.length - 1) return;
+    if (Platform.OS === 'web')
+      setTurn({ ...captureTurningPage(), backwards: false });
+    setIndex(index + 1);
+  };
   if (quizOpen && manifest.quiz?.length)
     return (
       <StoryQuiz
@@ -687,27 +843,107 @@ export function StoryPlayer({
         onHome={onComplete}
       />
     );
+  if (Platform.OS === 'web')
+    return (
+      <StoryDesign
+        title={manifest.title}
+        index={index}
+        total={manifest.pages.length}
+        paused={paused}
+        disabled={leaving}
+        rotate={false}
+        autoNarration={autoNarration}
+        music={backgroundMusic}
+        effects={soundEffects}
+        onPrevious={() => {
+          setTurn({
+            ...captureTurningPage(),
+            backwards: true,
+          });
+          setIndex(Math.max(0, index - 1));
+        }}
+        onNext={() => {
+          setTurn({
+            ...captureTurningPage(),
+            backwards: false,
+          });
+          setIndex(Math.min(manifest.pages.length - 1, index + 1));
+        }}
+        onPause={() => setPaused((value) => !value)}
+        onExit={() => leave(false)}
+        onNarration={() => setAutoNarration((value) => !value)}
+        onMusic={() => setBackgroundMusic((value) => !value)}
+        onEffects={() => setSoundEffects((value) => !value)}
+      >
+        {(design) => (
+          <>
+            <Music
+              key={music?.asset.hash ?? 'silent'}
+              config={music}
+              paused={paused || !backgroundMusic || !settingsReady}
+              duck={narrating && autoNarration}
+              fadingOut={leaving}
+            />
+            <AnimatedPage
+              key={`${page.id}-${replay}`}
+              page={page}
+              paused={paused || leaving || !settingsReady}
+              onAutoNext={
+                index < manifest.pages.length - 1 ? advancePage : undefined
+              }
+              onNarrating={setNarrating}
+              autoNarration={autoNarration}
+              soundEffects={soundEffects}
+              navigation={null}
+              replayControl={null}
+              design={{ ...design, ...turn, description: manifest.description }}
+              onReplay={() => {
+                setTurn(undefined);
+                setPaused(false);
+                setReplay((value) => value + 1);
+              }}
+              onIllustrationAspect={setIllustrationAspect}
+              endingActions={
+                page.kind === 'end' ? (
+                  <DesignEnding
+                    storyId={manifest.id}
+                    language={manifest.language}
+                    disabled={leaving}
+                    hasQuiz={!!manifest.quiz?.length}
+                    onHome={() => leave(true)}
+                    onReplay={() => {
+                      setTurn(undefined);
+                      setPaused(false);
+                      setReplay((value) => value + 1);
+                      setIndex(0);
+                    }}
+                    onQuiz={() => setQuizOpen(true)}
+                  />
+                ) : undefined
+              }
+            />
+          </>
+        )}
+      </StoryDesign>
+    );
   return (
     <View style={reader.root}>
       <Paper />
-      <View
-        style={{ flex: 1, opacity: rotatePhone ? 0 : 1 }}
-        pointerEvents={rotatePhone ? 'none' : 'auto'}
-        accessibilityElementsHidden={rotatePhone}
-        importantForAccessibility={rotatePhone ? 'no-hide-descendants' : 'auto'}
-        aria-hidden={rotatePhone}
-      >
+      <View style={{ flex: 1 }}>
         <Music
           key={music?.asset.hash ?? 'silent'}
           config={music}
-          paused={paused || rotatePhone || !backgroundMusic}
+          paused={paused || !backgroundMusic || !settingsReady}
           duck={narrating && autoNarration}
           fadingOut={leaving}
         />
         <AnimatedPage
           key={`${page.id}-${replay}`}
           page={page}
-          paused={paused || leaving || rotatePhone}
+          paused={paused || leaving || !settingsReady}
+          onAutoNext={
+            index < manifest.pages.length - 1 ? advancePage : undefined
+          }
           onNarrating={setNarrating}
           autoNarration={autoNarration}
           soundEffects={soundEffects}
@@ -996,75 +1232,6 @@ export function StoryPlayer({
           </View>
         )}
       </View>
-      {rotatePhone && (
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 30,
-              backgroundColor: '#FFFFFF',
-              gap: 20,
-            },
-          ]}
-        >
-          <Text
-            style={{ fontSize: 72, color: '#8C6034' }}
-            accessibilityElementsHidden
-          >
-            ↻ ▯
-          </Text>
-          <Text
-            accessibilityRole="header"
-            style={{
-              fontSize: 28,
-              fontWeight: '700',
-              color: '#654524',
-              textAlign: 'center',
-            }}
-          >
-            Rotate your phone
-          </Text>
-          <Text
-            style={{
-              fontSize: 18,
-              lineHeight: 28,
-              color: '#654524',
-              textAlign: 'center',
-            }}
-          >
-            Turn your phone sideways to enjoy the illustration and story
-            together.
-          </Text>
-          <Text
-            style={{
-              fontSize: 14,
-              lineHeight: 22,
-              color: '#877562',
-              textAlign: 'center',
-            }}
-          >
-            If the screen doesn’t rotate, turn off Portrait Orientation Lock.
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back to stories"
-            onPress={() => leave(false)}
-            style={{ padding: 16 }}
-          >
-            <Text
-              style={{
-                fontSize: 17,
-                color: '#654524',
-                textDecorationLine: 'underline',
-              }}
-            >
-              Back to stories
-            </Text>
-          </Pressable>
-        </View>
-      )}
     </View>
   );
 }

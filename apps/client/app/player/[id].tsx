@@ -133,7 +133,7 @@ export default function PlayerRoute() {
     );
   }
   return (
-    <ReaderSafeArea>
+    <ReaderSafeArea illustrationOnlyInLandscape>
       <View style={{ flex: 1 }}>
         {error ? (
           <View style={{ gap: 20, padding: 30 }}>

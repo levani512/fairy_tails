@@ -8,6 +8,8 @@ type WebkitElement = HTMLElement & {
 let owned = false;
 
 export async function enterStoryFullscreen(): Promise<boolean> {
+  // Keep the interactive preview inside its device frame.
+  if (window.frameElement?.hasAttribute('data-device-preview')) return false;
   const doc = document as WebkitDocument;
   if (
     window.matchMedia('(display-mode: standalone)').matches ||

@@ -331,7 +331,7 @@ export function LobbyHeader({
           ))}
         </View>
       )}
-      {(filtered || age) && (
+      {!!(filtered || age) && (
         <Pressable
           accessibilityRole="button"
           onPress={() => {

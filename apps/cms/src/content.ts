@@ -157,6 +157,7 @@ export async function toStory(
         updatedAt: story.updatedAt,
         language: t.language,
         title: t.title,
+        description: t.description,
         cover: storyCover,
         pages: [await bookend('cover'), ...pages, await bookend('end')],
         music: await music(doc.music),

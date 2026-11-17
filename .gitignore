@@ -22,3 +22,8 @@ demo-assets/
 .pnpm-store/
 .local/
 docs/previews/
+apps/client/android/
+apps/client/ios/
+artifacts/
+*.keystore
+*.jks

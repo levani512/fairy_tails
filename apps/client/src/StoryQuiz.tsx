@@ -1,9 +1,12 @@
+import { useReaderSettings } from './reader-settings';
 import { useReaderDimensions } from './ReaderSafeArea';
+import { StoryDesign, QuizDesign } from './StoryDesign';
 import { colors as c } from './theme';
 import { Text, Paper, Icon } from './Storybook';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AppState,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,7 +20,7 @@ import type {
   QuizQuestion,
 } from '../../../packages/shared/src/index';
 import { Music } from './Music';
-import { needsPhoneRotation, readerLayout } from './reader-layout';
+import { readerLayout } from './reader-layout';
 import { shuffleQuizAnswers } from './quiz-order';
 import { QuizConfetti } from './QuizConfetti';
 import type { QuizAttempt } from '../../../packages/shared/src/family';
@@ -56,6 +59,15 @@ export function StoryQuiz({
   const [selected, setSelected] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<'correct' | 'wrong' | null>(null);
   const [score, setScore] = useState(0);
+  const {
+    settings: readerSettings,
+    ready: settingsReady,
+    update: updateSettings,
+  } = useReaderSettings();
+  const quizMusic = settingsReady
+    ? readerSettings.backgroundMusic
+    : musicEnabled;
+  const quizSound = settingsReady ? readerSettings.soundEffects : soundEnabled;
   const childAtStart = useRef<ReturnType<typeof quizChild> | null>(null);
   const responses = useRef<QuizAttempt['answers']>([]);
   const attemptId = useRef(randomUUID());
@@ -108,7 +120,7 @@ export function StoryQuiz({
     });
   }, [finished, storyId, title, language]);
   useEffect(() => {
-    if (!finished || !soundEnabled) return;
+    if (!finished || !quizSound) return;
     let active = true;
     void winSound
       .seekTo(0)
@@ -120,7 +132,7 @@ export function StoryQuiz({
       active = false;
       winSound.pause();
     };
-  }, [finished, soundEnabled, winSound]);
+  }, [finished, quizSound, winSound]);
   useEffect(() => {
     exited.current = false;
     return () => {
@@ -167,7 +179,7 @@ export function StoryQuiz({
     };
     setFeedback(correct ? 'correct' : 'wrong');
     if (correct) setScore((s) => s + 1);
-    if (soundEnabled) {
+    if (quizSound) {
       const player = correct ? correctSound : wrongSound;
       void player
         .seekTo(0)
@@ -211,14 +223,68 @@ export function StoryQuiz({
       <Text style={styles.buttonText}>{label}</Text>
     </Pressable>
   );
-  if (needsPhoneRotation(width, height))
+  if (Platform.OS === 'web')
     return (
-      <View style={styles.rotate}>
-        <Text style={styles.question}>
-          Rotate your phone to continue the quiz.
-        </Text>
-        {button('Exit', exit)}
-      </View>
+      <StoryDesign
+        quiz
+        title={title}
+        index={index}
+        total={questions.length}
+        paused={appPaused}
+        disabled={false}
+        autoNarration={false}
+        music={quizMusic}
+        effects={quizSound}
+        rotate={false}
+        onPrevious={() => {}}
+        onNext={next}
+        onPause={() => {}}
+        onExit={exit}
+        onNarration={() => {}}
+        onMusic={() => updateSettings({ backgroundMusic: !quizMusic })}
+        onEffects={() => updateSettings({ soundEffects: !quizSound })}
+      >
+        {({ largeText }) => (
+          <>
+            <Music
+              config={music}
+              paused={appPaused || !settingsReady || !quizMusic}
+              duck={false}
+            />
+            <QuizDesign
+              title={title}
+              coverUrl={coverUrl}
+              index={index}
+              total={questions.length}
+              question={question}
+              selected={selected}
+              feedback={feedback}
+              finished={finished}
+              score={score}
+              scoredCount={scoredCount}
+              notice={saveNotice}
+              nextDisabled={nextDisabled}
+              onSelect={(value) => {
+                if (!locked.current && !finished) setSelected(value);
+              }}
+              onNext={next}
+              largeText={largeText}
+              onRetry={() => {
+                locked.current = false;
+                responses.current = [];
+                attemptId.current = randomUUID();
+                savedAttempt.current = false;
+                setSaveNotice('');
+                setShuffledQuestions(shuffleQuizAnswers(questions));
+                setIndex(0);
+                setScore(0);
+                setSelected(null);
+                setFeedback(null);
+              }}
+            />
+          </>
+        )}
+      </StoryDesign>
     );
   return (
     <View
@@ -688,12 +754,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   disabled: { opacity: 0.45 },
-  rotate: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    gap: 24,
-  },
 });
