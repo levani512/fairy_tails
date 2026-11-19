@@ -11,8 +11,9 @@ import {
   preparePage,
 } from '../../../../packages/asset-manager/src/index';
 import { api } from '../../src/api';
-import { ApiError } from '../../../../packages/api-client/src/index';
-import { downloads } from '../../src/storage';
+import { ApiClient, ApiError } from '../../../../packages/api-client/src/index';
+import { downloads, metadata } from '../../src/storage';
+import { withCachedDescription } from '../../src/cover-description';
 import { loadReader, recordReading } from '../../src/family-store';
 import { assetStore } from '../../src/storageAdapter';
 import { StoryPlayer } from '../../src/Player';
@@ -47,26 +48,59 @@ export default function PlayerRoute() {
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
+    let releaseReading: (() => Promise<void>) | undefined;
     setError('');
     setManifest(undefined);
     void (async () => {
       try {
-        api.language = language;
-        let m: Manifest;
-        try {
-          m = await api.manifest(id);
-        } catch (e) {
-          if (e instanceof ApiError) throw e;
-          const offline = await downloads.playable(id, language);
-          if (!offline) throw e;
-          m = offline;
-        }
+        const client = new ApiClient(api.base, language, api.token);
+        const { manifest: saved, downloaded } = await downloads.open(
+          id,
+          language,
+          () => client.manifest(id),
+        );
+        if (!active) return;
+        releaseReading = downloads.retainForReading(saved);
+        const m = await withCachedDescription(saved, metadata);
+        const checkForUpdates = () => {
+          if (!downloaded || !active) return;
+          void client
+            .preview(id)
+            .then(async (preview) => {
+              if (!active) return;
+              // Fill old downloads' missing descriptions without restarting
+              // playback or replacing the current story revision.
+              setManifest((current) =>
+                current && !current.description?.trim()
+                  ? { ...current, description: preview.description }
+                  : current,
+              );
+              await metadata.set(
+                `preview:${id}:${language}`,
+                JSON.stringify(preview),
+              );
+              await downloads.noteUpdate(id, language, preview.updatedAt);
+              if (Date.parse(preview.updatedAt) > Date.parse(saved.updatedAt)) {
+                const updated = await client.manifest(id, true);
+                // Finish even if the reader leaves. Never replace this session's
+                // manifest; DownloadManager publishes only a verified download.
+                if (Date.parse(updated.updatedAt) > Date.parse(saved.updatedAt))
+                  await downloads.download(updated);
+              }
+            })
+            .catch(() => {
+              /* Offline playback must not depend on this check. */
+            });
+        };
         original.current = m;
         if (m.cover) m.cover.url = await assetStore.resolve(m.cover);
         if (quiz === '1') {
           if (m.music)
             m.music.asset.url = await assetStore.resolve(m.music.asset);
-          if (active) setManifest(m);
+          if (active) {
+            setManifest(m);
+            checkForUpdates();
+          }
           return;
         }
         const guest = resume === '1' ? await loadReader() : undefined;
@@ -74,7 +108,8 @@ export default function PlayerRoute() {
           guest?.progress[`${id}:${language}`] ?? 0,
           m.pages.length - 1,
         );
-        await preparePage(m, start, assetStore, controller.signal);
+        if (!downloaded)
+          await preparePage(m, start, assetStore, controller.signal);
         const copy = structuredClone(m);
         for (const page of copy.pages) {
           for (const a of [
@@ -92,6 +127,7 @@ export default function PlayerRoute() {
         if (active) {
           setIndex(start);
           setManifest(copy);
+          checkForUpdates();
           sendToUnity({ version: 1, type: 'STORY_STARTED', storyId: id });
         }
       } catch (e) {
@@ -111,6 +147,7 @@ export default function PlayerRoute() {
     return () => {
       active = false;
       controller.abort();
+      void releaseReading?.().catch(() => {});
     };
   }, [id, language, resume, quiz, attempt]);
   useEffect(() => {

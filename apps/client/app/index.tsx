@@ -1,6 +1,16 @@
 import { Text, TextInput, Paper, Icon } from '../src/Storybook';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, FlatList, Modal, ScrollView, Pressable } from 'react-native';
+import {
+  View,
+  FlatList,
+  Modal,
+  ScrollView,
+  Pressable,
+  Animated,
+  Easing,
+  Platform,
+  AccessibilityInfo,
+} from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { ReaderSafeArea, useReaderDimensions } from '../src/ReaderSafeArea';
@@ -13,9 +23,13 @@ import type {
   Channel,
 } from '../../../packages/shared/src/index';
 import { api } from '../src/api';
+import { assetsOf } from '../../../packages/shared/src';
+import type { DownloadRecord } from '../../../packages/asset-manager/src';
+import { refreshDownloadedStories } from '../src/download-updates';
 import { downloads, metadata, type Guest } from '../src/storage';
 import {
   Button,
+  IconButton,
   StoryCard,
   LoadingScreen,
   styles as s,
@@ -97,12 +111,63 @@ function LobbyContent() {
     [prompt, setPrompt] = useState<string>(),
     [parent, setParent] = useState(false),
     [downloadError, setDownloadError] = useState('');
+  const [liveDownloads, setLiveDownloads] = useState<
+    Record<string, DownloadRecord>
+  >({});
+  useEffect(
+    () =>
+      downloads.subscribe((record) => {
+        setLiveDownloads((old) => ({
+          ...old,
+          [downloads.key(record.manifest.id, record.manifest.language)]: record,
+        }));
+      }),
+    [],
+  );
+  const downloadStatus = (id: string) =>
+    liveDownloads[downloads.key(id, language)]?.state ?? states[id] ?? '';
+  const downloadPercent = (id: string) => {
+    const record = liveDownloads[downloads.key(id, language)];
+    return record
+      ? Math.floor(
+          (record.completed / Math.max(1, assetsOf(record.manifest).length)) *
+            100,
+        )
+      : 0;
+  };
+  const popupScale = useRef(new Animated.Value(0.88)).current;
+  useEffect(() => {
+    let active = true;
+    popupScale.stopAnimation();
+    popupScale.setValue(0.88);
+    if (selected) {
+      void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
+        if (!active) return;
+        if (reduced) popupScale.setValue(1);
+        else
+          Animated.timing(popupScale, {
+            toValue: 1,
+            duration: 250,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: Platform.OS !== 'web',
+          }).start();
+      });
+    }
+    return () => {
+      active = false;
+      popupScale.stopAnimation();
+    };
+  }, [selected?.id, popupScale]);
   const [development, setDevelopment] = useState(false),
     [devCountry, setDevCountry] = useState('US'),
     [devChannel, setDevChannel] = useState<Channel>('web'),
     [devPremium, setDevPremium] = useState(false);
   const busy = useRef(false),
     generation = useRef(0);
+  useEffect(() => {
+    // Do not await this scan or cancel downloads when a story opens.
+    void refreshDownloadedStories().catch(() => {});
+  }, []);
   useEffect(() => {
     if (parents === '1') setParent(true);
     void refreshActiveChild();
@@ -118,36 +183,49 @@ function LobbyContent() {
       .catch(() => {});
   }, [completed]);
   useEffect(() => {
-    api
-      .tags()
-      .then(setTags)
-      .catch(() => {});
-  }, []);
-  useEffect(() => {
     let active = true;
-    async function loadTaxonomy() {
+    async function loadFilters() {
       try {
-        const [categories, characters] = await Promise.all([
-          api.get<Category[]>('/categories'),
-          api.get<Character[]>('/characters'),
-        ]);
-        if (!active) return;
-        setCategories(categories);
-        setCharacters(characters);
-        await metadata.set(
-          'lobby-taxonomy',
-          JSON.stringify({ categories, characters }),
-        );
-      } catch {
         const cached = await metadata.get('lobby-taxonomy');
         if (active && cached) {
           const data = JSON.parse(cached);
-          setCategories(data.categories);
-          setCharacters(data.characters);
+          setTags(data.tags ?? []);
+          setCategories(data.categories ?? []);
+          setCharacters(data.characters ?? []);
         }
+      } catch {
+        /* A damaged cache must not block fresh data. */
+      }
+      const results = await Promise.allSettled([
+        api.tags(),
+        api.get<Category[]>('/categories'),
+        api.get<Character[]>('/characters'),
+      ]);
+      if (!active) return;
+      const [tagsResult, categoriesResult, charactersResult] = results;
+      if (tagsResult.status === 'fulfilled') setTags(tagsResult.value);
+      if (categoriesResult.status === 'fulfilled')
+        setCategories(categoriesResult.value);
+      if (charactersResult.status === 'fulfilled')
+        setCharacters(charactersResult.value);
+      if (
+        tagsResult.status === 'fulfilled' &&
+        categoriesResult.status === 'fulfilled' &&
+        charactersResult.status === 'fulfilled'
+      ) {
+        await metadata
+          .set(
+            'lobby-taxonomy',
+            JSON.stringify({
+              tags: tagsResult.value,
+              categories: categoriesResult.value,
+              characters: charactersResult.value,
+            }),
+          )
+          .catch(() => {});
       }
     }
-    void loadTaxonomy();
+    void loadFilters();
     return () => {
       active = false;
     };
@@ -168,6 +246,60 @@ function LobbyContent() {
       busy.current = true;
       setLoading(true);
       setError('');
+      const cacheKey = `catalog:${language}:${tab}${tab === 'favorites' ? `:${guest?.id ?? 'guest'}` : ''}`;
+      let hasCached = false;
+      let freshPublished = false;
+      if (!more) {
+        try {
+          const saved = await metadata.get(cacheKey);
+          if (gen !== generation.current) return;
+          if (saved) {
+            const cached = JSON.parse(saved) as Preview[];
+            const rows =
+              tab === 'favorites'
+                ? cached.filter((row) => guest?.favorites.includes(row.id))
+                : cached;
+            hasCached = true;
+            setItems(rows);
+            setLoading(false);
+            // Resolve downloaded artwork and badges without delaying the cards.
+            void Promise.all(
+              rows.map(async (item) => {
+                const [status, coverUrl, thumbnailUrl] = await Promise.all([
+                  downloads.inspect(item.id, language, item.updatedAt),
+                  assetStore.resolve(item.cover),
+                  item.thumbnail
+                    ? assetStore.resolve(item.thumbnail)
+                    : undefined,
+                ]);
+                return {
+                  item: {
+                    ...item,
+                    cover: { ...item.cover, url: coverUrl },
+                    thumbnail: item.thumbnail
+                      ? { ...item.thumbnail, url: thumbnailUrl! }
+                      : undefined,
+                  },
+                  state: status?.state ?? 'not-downloaded',
+                };
+              }),
+            )
+              .then((resolved) => {
+                if (gen !== generation.current || freshPublished) return;
+                setItems(resolved.map((row) => row.item));
+                setStates(
+                  Object.fromEntries(
+                    resolved.map((row) => [row.item.id, row.state]),
+                  ),
+                );
+              })
+              .catch(() => {});
+          } else setItems([]);
+        } catch {
+          /* Continue with the server if cached data cannot be read. */
+        }
+      }
+      if (gen !== generation.current) return;
       api.language = language;
       try {
         let next: Preview[];
@@ -196,15 +328,14 @@ function LobbyContent() {
           setCursor(null);
         }
         if (gen !== generation.current) return;
+        freshPublished = true;
+        setLoading(false);
         setItems((old) =>
           more
             ? [...old, ...next.filter((n) => !old.some((o) => o.id === n.id))]
             : next,
         );
-        await metadata.set(
-          `catalog:${language}:${tab}${tab === 'favorites' ? `:${guest?.id ?? 'guest'}` : ''}`,
-          JSON.stringify(next),
-        );
+        await metadata.set(cacheKey, JSON.stringify(next));
         for (const i of next) {
           await metadata.set(`preview:${i.id}:${language}`, JSON.stringify(i));
           const r = await downloads.inspect(i.id, language, i.updatedAt);
@@ -216,32 +347,13 @@ function LobbyContent() {
         }
       } catch (e) {
         if (gen === generation.current) {
-          setError(String(e));
-          const cached = await metadata.get(
-            `catalog:${language}:${tab}${tab === 'favorites' ? `:${guest?.id ?? 'guest'}` : ''}`,
-          );
-          if (cached && !more) {
-            const rows = JSON.parse(cached) as Preview[];
-            for (const item of rows) {
-              const r = await downloads.inspect(
-                item.id,
-                language,
-                item.updatedAt,
-              );
-              item.cover.url = await assetStore.resolve(item.cover);
-              if (item.thumbnail)
-                item.thumbnail.url = await assetStore.resolve(item.thumbnail);
-              setStates((old) => ({
-                ...old,
-                [item.id]: r?.state ?? 'not-downloaded',
-              }));
-            }
-            setItems(
-              tab === 'favorites'
-                ? rows.filter((row) => guest?.favorites.includes(row.id))
-                : rows,
-            );
-          } else if (!more) setItems([]);
+          // Keep cached content available when a background refresh fails.
+          if (!hasCached && !freshPublished) setError(String(e));
+          if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+            freshPublished = true;
+            setItems([]);
+            setError(String(e));
+          }
         }
       } finally {
         if (gen === generation.current) {
@@ -253,7 +365,11 @@ function LobbyContent() {
     [language, tab, cursor, guest?.id],
   );
   useEffect(() => {
+    if (!guest) return;
     void load(false);
+    return () => {
+      generation.current++;
+    };
   }, [language, tab, guest?.id]);
   const download = async (story: Preview) => {
     if (story.locked) {
@@ -388,7 +504,8 @@ function LobbyContent() {
               onPress={() => setSelected(item)}
               favorite={guest?.favorites.includes(item.id) ?? false}
               onFavorite={() => favorite(item.id)}
-              status={states[item.id] ?? ''}
+              status={downloadStatus(item.id)}
+              downloadProgress={downloadPercent(item.id)}
               onDownload={() => void download(item)}
             />
           </View>
@@ -458,7 +575,7 @@ function LobbyContent() {
               left: 0,
             }}
           />
-          <View
+          <Animated.View
             style={{
               maxHeight: '90%',
               maxWidth: 540,
@@ -467,10 +584,14 @@ function LobbyContent() {
               backgroundColor: c.paper,
               borderRadius: 28,
               overflow: 'hidden',
+              transform: [{ scale: popupScale }],
             }}
           >
             <Paper />
-            <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
+            <ScrollView
+              style={{ flexShrink: 1, minHeight: 0 }}
+              contentContainerStyle={{ padding: 24, gap: 16 }}
+            >
               {selected && (
                 <>
                   <Image
@@ -483,52 +604,74 @@ function LobbyContent() {
                     {selected.title}
                   </Text>
                   <Text style={s.body}>{selected.description}</Text>
-                  <Text style={s.small}>
-                    Ages {selected.minAge}–{selected.maxAge} ·{' '}
-                    {selected.languages.join(' / ').toUpperCase()}
-                  </Text>
-                  <View style={s.row}>
-                    <Button
-                      quiet
-                      icon="heart"
-                      onPress={() => favorite(selected.id)}
-                    >
-                      {guest?.favorites.includes(selected.id)
-                        ? 'Saved'
-                        : 'Favorite'}
-                    </Button>
-                    <Button
-                      quiet
-                      icon="download"
-                      onPress={() => void download(selected)}
-                    >
-                      {states[selected.id] === 'downloaded'
-                        ? 'Available offline'
-                        : 'Download'}
-                    </Button>
+                </>
+              )}
+            </ScrollView>
+            {selected && (
+              <View
+                style={{
+                  flexShrink: 0,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
+                    gap: 6,
+                  }}
+                >
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text style={s.small}>
+                      Ages {selected.minAge}–{selected.maxAge}
+                    </Text>
+                    <Text style={s.small}>
+                      {selected.languages.join(' / ').toUpperCase()}
+                    </Text>
                   </View>
-                  <Button
-                    onPress={() =>
-                      selected.locked ? setParent(true) : play(selected)
+                  <IconButton
+                    label={
+                      guest?.favorites.includes(selected.id)
+                        ? 'Remove favorite'
+                        : 'Save favorite'
                     }
-                  >
-                    {selected.locked
-                      ? '♜ Premium · Ask a grown-up'
-                      : 'Let’s read →'}
-                  </Button>
-                  <Button
-                    quiet
+                    icon="heart"
+                    active={guest?.favorites.includes(selected.id)}
+                    onPress={() => favorite(selected.id)}
+                  />
+                  <IconButton
+                    label={
+                      downloadStatus(selected.id) === 'downloaded'
+                        ? 'Available offline'
+                        : downloadStatus(selected.id) === 'downloading'
+                          ? 'Downloading story'
+                          : 'Download story'
+                    }
+                    icon={
+                      downloadStatus(selected.id) === 'downloaded'
+                        ? 'check'
+                        : 'download'
+                    }
+                    active={downloadStatus(selected.id) === 'downloaded'}
+                    busy={downloadStatus(selected.id) === 'downloading'}
+                    progress={downloadPercent(selected.id)}
+                    onPress={() => void download(selected)}
+                  />
+                  <IconButton
+                    label="Take a test"
+                    icon="quiz"
                     onPress={() =>
                       selected.locked
                         ? setParent(true)
                         : play(selected, false, true)
                     }
-                  >
-                    Take a test
-                  </Button>
-                  {states[selected.id] === 'downloaded' && (
-                    <Button
-                      quiet
+                  />
+                  {downloadStatus(selected.id) === 'downloaded' && (
+                    <IconButton
+                      label="Remove download"
+                      icon="trash"
                       onPress={() =>
                         void downloads.remove(selected.id, language).then(() =>
                           setStates((old) => ({
@@ -537,13 +680,56 @@ function LobbyContent() {
                           })),
                         )
                       }
-                    >
-                      Remove download
-                    </Button>
+                    />
                   )}
-                </>
-              )}
-            </ScrollView>
+                </View>
+                <View
+                  style={{
+                    borderTopWidth: 1,
+                    borderColor: c.line,
+                    backgroundColor: c.paper,
+                    paddingHorizontal: 20,
+                    paddingVertical: 22,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      selected.locked
+                        ? 'Premium · Ask a grown-up'
+                        : 'Let’s read'
+                    }
+                    onPress={() =>
+                      selected.locked ? setParent(true) : play(selected)
+                    }
+                    style={({ pressed }) => ({
+                      width: 220,
+                      maxWidth: '100%',
+                      minHeight: 56,
+                      paddingHorizontal: 20,
+                      paddingVertical: 14,
+                      borderRadius: 28,
+                      backgroundColor: c.orange,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: pressed ? 0.75 : 1,
+                    })}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 18,
+                        fontWeight: '700',
+                        color: '#FFFFFF',
+                        textAlign: 'center',
+                      }}
+                    >
+                      {selected.locked ? '♜ Premium' : 'Let’s read →'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close story popup"
@@ -564,7 +750,7 @@ function LobbyContent() {
             >
               <Icon name="close" size={26} />
             </Pressable>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
       <Modal

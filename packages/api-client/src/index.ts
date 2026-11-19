@@ -53,11 +53,21 @@ export class ApiClient {
     return this.get<Preview>(`/stories/${encodeURIComponent(id)}/preview`);
   }
   async manifest(id: string, download = false) {
-    return manifestSchema.parse(
+    const manifest = manifestSchema.parse(
       await this.get(
         `/stories/${encodeURIComponent(id)}/${download ? 'download-manifest' : 'manifest'}`,
       ),
     );
+    // Older deployed backends include the description in previews only.
+    // Enrich downloads here too, so their cover description works offline.
+    if (manifest.description === undefined) {
+      try {
+        manifest.description = (await this.preview(id)).description;
+      } catch {
+        // Optional metadata must not prevent an otherwise playable story.
+      }
+    }
+    return manifest;
   }
   async developmentSession(context: {
     premium: boolean;

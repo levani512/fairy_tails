@@ -28,8 +28,9 @@ import {
   Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { readerLayout } from './reader-layout';
+import { needsPhoneRotation, readerLayout } from './reader-layout';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { prepareVideoPreview } from './video-preview';
 import {
   useAudioPlayer,
   useAudioPlayerStatus,
@@ -254,7 +255,7 @@ export function AnimatedPage({
       !onAutoNext
     )
       return;
-    const timer = setTimeout(() => autoNext.current?.(), 3000);
+    const timer = setTimeout(() => autoNext.current?.(), 2000);
     return () => clearTimeout(timer);
   }, [narrationFinished, autoNarration, paused, !!onAutoNext]);
   const narrationStart = useRef(Date.now());
@@ -768,6 +769,7 @@ export function StoryPlayer({
     update: updatePreferences,
   } = useReaderSettings();
   const { autoNarration, soundEffects, backgroundMusic } = preferences;
+  const rotateForWatch = preferences.watch && needsPhoneRotation(width, height);
   const setAutoNarration = (
     value: boolean | ((previous: boolean) => boolean),
   ) =>
@@ -790,9 +792,29 @@ export function StoryPlayer({
   const [replay, setReplay] = useState(0);
   const [turn, setTurn] = useState<{
     previousImage?: string;
+    incomingImage?: string;
     previousVideo?: { url: string; time: number };
     backwards: boolean;
   }>();
+  const [preparingPage, setPreparingPage] = useState(false);
+  const preparingPageRef = useRef(false);
+  const finishPageNavigation = useCallback(() => {
+    preparingPageRef.current = false;
+    setPreparingPage(false);
+  }, []);
+  const navigationGeneration = useRef(0);
+  useEffect(
+    () => () => {
+      navigationGeneration.current++;
+    },
+    [],
+  );
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    for (const next of manifest.pages.slice(index + 1, index + 3)) {
+      if (next.video) void prepareVideoPreview(next.video.url);
+    }
+  }, [index, manifest]);
   const [quizOpen, setQuizOpen] = useState(false);
   const [illustrationAspect, setIllustrationAspect] =
     useState(ILLUSTRATION_ASPECT);
@@ -810,6 +832,7 @@ export function StoryPlayer({
     music = page.music ?? manifest.music;
   const leave = (complete: boolean) => {
     if (leaveTimer.current) return;
+    navigationGeneration.current++;
     setLeaving(true);
     leaveTimer.current = setTimeout(
       complete ? onComplete : onExit,
@@ -822,11 +845,40 @@ export function StoryPlayer({
     });
     return () => sub.remove();
   }, []);
+  const changePage = async (target: number) => {
+    if (
+      leaving ||
+      preparingPageRef.current ||
+      target === index ||
+      target < 0 ||
+      target >= manifest.pages.length
+    )
+      return;
+    if (Platform.OS !== 'web') {
+      setIndex(target);
+      return;
+    }
+    preparingPageRef.current = true;
+    setPreparingPage(true);
+    const generation = ++navigationGeneration.current;
+    const next = manifest.pages[target];
+    const incomingImage = next.video
+      ? await prepareVideoPreview(next.video.url)
+      : undefined;
+    if (generation !== navigationGeneration.current) return;
+    const outgoing = captureTurningPage();
+    setTurn({
+      ...outgoing,
+      incomingImage,
+      backwards: target < index,
+    });
+    setIndex(target);
+    // Another tap can replace the ongoing turn as soon as its still is ready.
+    // The current page's visible preview is captured instead of its paused video.
+    finishPageNavigation();
+  };
   const advancePage = () => {
-    if (leaving || index >= manifest.pages.length - 1) return;
-    if (Platform.OS === 'web')
-      setTurn({ ...captureTurningPage(), backwards: false });
-    setIndex(index + 1);
+    void changePage(index + 1);
   };
   if (quizOpen && manifest.quiz?.length)
     return (
@@ -850,24 +902,16 @@ export function StoryPlayer({
         index={index}
         total={manifest.pages.length}
         paused={paused}
-        disabled={leaving}
-        rotate={false}
+        disabled={leaving || preparingPage}
+        rotate={rotateForWatch}
         autoNarration={autoNarration}
         music={backgroundMusic}
         effects={soundEffects}
         onPrevious={() => {
-          setTurn({
-            ...captureTurningPage(),
-            backwards: true,
-          });
-          setIndex(Math.max(0, index - 1));
+          void changePage(index - 1);
         }}
         onNext={() => {
-          setTurn({
-            ...captureTurningPage(),
-            backwards: false,
-          });
-          setIndex(Math.min(manifest.pages.length - 1, index + 1));
+          void changePage(index + 1);
         }}
         onPause={() => setPaused((value) => !value)}
         onExit={() => leave(false)}
@@ -880,14 +924,16 @@ export function StoryPlayer({
             <Music
               key={music?.asset.hash ?? 'silent'}
               config={music}
-              paused={paused || !backgroundMusic || !settingsReady}
+              paused={
+                paused || rotateForWatch || !backgroundMusic || !settingsReady
+              }
               duck={narrating && autoNarration}
               fadingOut={leaving}
             />
             <AnimatedPage
               key={`${page.id}-${replay}`}
               page={page}
-              paused={paused || leaving || !settingsReady}
+              paused={paused || rotateForWatch || leaving || !settingsReady}
               onAutoNext={
                 index < manifest.pages.length - 1 ? advancePage : undefined
               }
@@ -898,6 +944,8 @@ export function StoryPlayer({
               replayControl={null}
               design={{ ...design, ...turn, description: manifest.description }}
               onReplay={() => {
+                navigationGeneration.current++;
+                finishPageNavigation();
                 setTurn(undefined);
                 setPaused(false);
                 setReplay((value) => value + 1);
@@ -912,6 +960,8 @@ export function StoryPlayer({
                     hasQuiz={!!manifest.quiz?.length}
                     onHome={() => leave(true)}
                     onReplay={() => {
+                      navigationGeneration.current++;
+                      finishPageNavigation();
                       setTurn(undefined);
                       setPaused(false);
                       setReplay((value) => value + 1);

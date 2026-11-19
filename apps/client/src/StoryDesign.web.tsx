@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useId,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -23,6 +24,13 @@ export function captureTurningPage(): Pick<
   DesignSceneProps,
   'previousImage' | 'previousVideo'
 > {
+  // This still frame is the visible page until Android paints its video.
+  // Capturing the underlying paused video at that point can produce black.
+  const preview = document.querySelector<HTMLImageElement>(
+    '.ft-illustration-surface .ft-incoming-frame',
+  );
+  if (preview?.src)
+    return { previousImage: preview.currentSrc || preview.src };
   const media = document.querySelector('.ft-illustration-card .ft-media');
   const video = media?.querySelector('video');
   if (video) {
@@ -58,6 +66,34 @@ export function StoryDesign(p: StoryDesignProps) {
   const setLargeText = (value: boolean) => update({ largeText: value });
   const setWatch = (value: boolean) => update({ watch: value });
   const settingsRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const title = titleRef.current;
+    const header = title?.closest('header');
+    if (!title || !header) return;
+    const fit = () => {
+      title.style.removeProperty('font-size');
+      const height = Number.parseFloat(
+        getComputedStyle(title).getPropertyValue('--ft-title-fit-height'),
+      );
+      if (!height || !title.clientWidth) return;
+      let size = Number.parseFloat(getComputedStyle(title).fontSize);
+      while (
+        size > 10 &&
+        (title.scrollHeight > height || title.scrollWidth > title.clientWidth)
+      ) {
+        title.style.fontSize = `${--size}px`;
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(header);
+    window.addEventListener('resize', fit);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fit);
+    };
+  }, [p.title, watch]);
   useEffect(() => {
     if (!settings) return;
     const dismiss = (event: PointerEvent) => {
@@ -115,7 +151,7 @@ export function StoryDesign(p: StoryDesignProps) {
   return (
     <main className="ft-story-app">
       <section
-        className={`ft-reader-shell ${p.quiz ? 'ft-quiz-reader' : 'ft-story-reader'}`}
+        className={`ft-reader-shell ${p.quiz ? 'ft-quiz-reader' : 'ft-story-reader'} ${!p.quiz && watch && p.index < p.total - 1 ? 'ft-watch-reader' : ''}`}
         aria-label="FairyTails story reader"
       >
         <header className="ft-topbar">
@@ -123,7 +159,9 @@ export function StoryDesign(p: StoryDesignProps) {
             <span className="ft-app-logo" aria-label="FairyTails">
               <Icon name="book" size={24} />
             </span>
-            <span className="ft-story-header-title">{p.title}</span>
+            <span ref={titleRef} className="ft-story-header-title">
+              {p.title}
+            </span>
           </div>
           {p.quiz ? <div /> : pageControls}
           <div className="ft-utility-controls">
@@ -195,9 +233,15 @@ export function StoryDesign(p: StoryDesignProps) {
           <footer className="ft-portrait-navigation">{pageControls}</footer>
         )}
         {p.rotate && (
-          <div className="ft-rotate">
+          <div
+            className="ft-rotate"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Rotate for Watch mode"
+          >
             <h1>Turn your phone sideways</h1>
-            <p>Enjoy the illustration and story together in landscape.</p>
+            <p>Watch mode plays in landscape. Rotate your phone to continue.</p>
+            <button onClick={() => setWatch(false)}>Switch to Read mode</button>
             <button onClick={p.onExit}>Back to stories</button>
           </div>
         )}
@@ -207,6 +251,62 @@ export function StoryDesign(p: StoryDesignProps) {
 }
 
 export function DesignScene(p: DesignSceneProps) {
+  const scene = useRef<HTMLDivElement>(null);
+  const illustration = useRef<HTMLDivElement>(null);
+  const [showIncomingFrame, setShowIncomingFrame] = useState(!!p.incomingImage);
+  useEffect(() => {
+    if (!p.incomingImage) return;
+    const video = illustration.current?.querySelector('video');
+    if (!video) return;
+    let active = true;
+    let frame: number | undefined;
+    let animationFrame: number | undefined;
+    const revealVideo = () => {
+      if ('requestVideoFrameCallback' in video) {
+        frame = video.requestVideoFrameCallback(() => {
+          if (active) setShowIncomingFrame(false);
+        });
+      } else {
+        animationFrame = requestAnimationFrame(() => {
+          if (active) setShowIncomingFrame(false);
+        });
+      }
+    };
+    video.addEventListener('playing', revealVideo);
+    if (!video.paused) revealVideo();
+    return () => {
+      active = false;
+      video.removeEventListener('playing', revealVideo);
+      if (frame !== undefined) video.cancelVideoFrameCallback(frame);
+      if (animationFrame !== undefined) cancelAnimationFrame(animationFrame);
+    };
+  }, [p.incomingImage]);
+  useEffect(() => {
+    const surface = illustration.current;
+    const layout = scene.current;
+    if (!surface || !layout) return;
+    const updateHeight = () => {
+      const bounds = surface.getBoundingClientRect();
+      layout.style.setProperty(
+        '--ft-visible-illustration-height',
+        `${bounds.height}px`,
+      );
+      layout.style.setProperty(
+        '--ft-landscape-content-height',
+        `${Math.max(0, layout.clientHeight - Number.parseFloat(getComputedStyle(layout).paddingTop) - Number.parseFloat(getComputedStyle(layout).paddingBottom))}px`,
+      );
+      const shell = layout.closest<HTMLElement>('.ft-reader-shell');
+      shell?.style.setProperty(
+        '--ft-visible-illustration-top',
+        `${bounds.top - shell.getBoundingClientRect().top}px`,
+      );
+    };
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(surface);
+    observer.observe(layout);
+    return () => observer.disconnect();
+  }, []);
   const clipId = `paper-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const turnPaths = useMemo(() => paperTurnPaths(!!p.backwards), [p.backwards]);
   const [folding, setFolding] = useState(
@@ -225,7 +325,30 @@ export function DesignScene(p: DesignSceneProps) {
     const timer = setTimeout(finishTurn, 1250);
     return () => clearTimeout(timer);
   }, [folding, finishTurn]);
-  const viewport = useRef<HTMLElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const [scrollEdges, setScrollEdges] = useState({ top: false, bottom: false });
+  useEffect(() => {
+    const box = viewport.current;
+    if (!box) return;
+    const updateEdges = () => {
+      const top = box.scrollTop > 1;
+      const bottom = box.scrollHeight - box.clientHeight - box.scrollTop > 1;
+      setScrollEdges((previous) =>
+        previous.top === top && previous.bottom === bottom
+          ? previous
+          : { top, bottom },
+      );
+    };
+    updateEdges();
+    box.addEventListener('scroll', updateEdges, { passive: true });
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(box);
+    if (box.firstElementChild) observer.observe(box.firstElementChild);
+    return () => {
+      box.removeEventListener('scroll', updateEdges);
+      observer.disconnect();
+    };
+  }, [p.page.text, p.description, p.error, !!p.ending]);
   const word = useRef<HTMLElement>(null);
   const index = activeWord(p.page.timings, p.enabled ? p.position : -1);
   const parts = useMemo(
@@ -247,11 +370,20 @@ export function DesignScene(p: DesignSceneProps) {
   }, [index, p.enabled, p.largeText, p.watch]);
   return (
     <div
+      ref={scene}
       className={`ft-story-layout ${p.watch && !p.ending ? 'ft-watch-mode' : ''}`}
     >
       <figure className="ft-illustration-card">
-        <div className="ft-illustration-surface">
+        <div ref={illustration} className="ft-illustration-surface">
           <div className="ft-media">{p.media}</div>
+          {showIncomingFrame && p.incomingImage && (
+            <img
+              className="ft-incoming-frame"
+              src={p.incomingImage}
+              alt=""
+              aria-hidden="true"
+            />
+          )}
           {folding && (p.previousImage || p.previousVideo) && (
             <>
               <svg
@@ -321,45 +453,54 @@ export function DesignScene(p: DesignSceneProps) {
               </div>
             </>
           )}
+          {!p.ending && (
+            <button
+              className="ft-sparkle-button"
+              aria-label="Replay narration and animation"
+              onClick={p.replay}
+            >
+              <Icon name="sparkles" size={24} />
+            </button>
+          )}
         </div>
-        {!p.ending && (
-          <button
-            className="ft-sparkle-button"
-            aria-label="Replay narration and animation"
-            onClick={p.replay}
-          >
-            <Icon name="sparkles" size={24} />
-          </button>
-        )}
       </figure>
       <article
-        ref={viewport}
-        className={`ft-story-copy ${p.largeText ? 'ft-large-text' : ''} ${p.ending ? 'ft-finish-panel' : ''}`}
+        className={`ft-story-copy ${p.largeText ? 'ft-large-text' : ''} ${p.ending ? 'ft-finish-panel' : ''} ${!p.ending && scrollEdges.top ? 'ft-more-above' : ''} ${!p.ending && scrollEdges.bottom ? 'ft-more-below' : ''}`}
         aria-label={
           p.page.kind === 'cover' ? 'Story description' : 'Narration text'
         }
-        tabIndex={0}
       >
         {p.ending ?? (
-          <div>
-            <div className="ft-story-text">
-              {p.page.kind === 'cover'
-                ? (p.description ?? '')
-                : parts.map((part, i) =>
-                    part.index >= 0 && part.index === index ? (
-                      <mark key={i} ref={word}>
-                        {part.text}
-                      </mark>
-                    ) : (
-                      <React.Fragment key={i}>{part.text}</React.Fragment>
-                    ),
-                  )}
+          <div
+            ref={viewport}
+            className="ft-narration-scroll"
+            tabIndex={0}
+            aria-label={
+              p.page.kind === 'cover'
+                ? 'Scroll story description'
+                : 'Scroll narration text'
+            }
+          >
+            <div className="ft-narration-content">
+              <div className="ft-story-text">
+                {p.page.kind === 'cover'
+                  ? (p.description ?? '')
+                  : parts.map((part, i) =>
+                      part.index >= 0 && part.index === index ? (
+                        <mark key={i} ref={word}>
+                          {part.text}
+                        </mark>
+                      ) : (
+                        <React.Fragment key={i}>{part.text}</React.Fragment>
+                      ),
+                    )}
+              </div>
+              {p.error && (
+                <p className="ft-playback-note">
+                  {p.error} Tap replay if playback is blocked.
+                </p>
+              )}
             </div>
-            {p.error && (
-              <p className="ft-playback-note">
-                {p.error} Tap replay if playback is blocked.
-              </p>
-            )}
           </div>
         )}
       </article>

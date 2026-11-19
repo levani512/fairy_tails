@@ -49,6 +49,8 @@ const paths = {
   fullscreen: 'M9 3H3v6M15 3h6v6M21 15v6h-6M9 21H3v-6',
   download: 'M12 2v14M7 12l5 5 5-5M2 11v10a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V11',
   check: 'M5 12l4 4L20 5',
+  quiz: 'M9 4H5v18h14V4h-4M9 2h6v4H9ZM8 12l2 2 5-5M8 18h7',
+  trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
   replay: 'M20 8a9 9 0 1 0 1 8M20 2v6h-6M10 9l5 3-5 3Z',
   settings:
     'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',

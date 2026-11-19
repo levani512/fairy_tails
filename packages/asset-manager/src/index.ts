@@ -24,12 +24,48 @@ export type DownloadRecord = {
   error?: string;
 };
 export class DownloadManager {
+  private listeners = new Set<(record: DownloadRecord) => void>();
+  private progress = new Map<string, DownloadRecord>();
+  subscribe(listener: (record: DownloadRecord) => void) {
+    this.listeners.add(listener);
+    this.progress.forEach(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+  private publish(record: DownloadRecord) {
+    const snapshot = { ...record };
+    this.progress.set(
+      this.key(record.manifest.id, record.manifest.language),
+      snapshot,
+    );
+    this.listeners.forEach((listener) => {
+      try {
+        listener(snapshot);
+      } catch {
+        /* UI observers cannot interrupt a download. */
+      }
+    });
+  }
   constructor(
     public assets: AssetStore,
     public metadata: MetadataStore,
   ) {}
   key(id: string, language: string) {
     return `download:${id}:${language}`;
+  }
+  async noteUpdate(id: string, language: string, updatedAt: string) {
+    await this.metadata.set(`${this.key(id, language)}:latest`, updatedAt);
+  }
+  async open(
+    id: string,
+    language: string,
+    fetchManifest: () => Promise<Manifest>,
+  ) {
+    const local = await this.playable(id, language);
+    return local
+      ? { manifest: local, downloaded: true }
+      : { manifest: await fetchManifest(), downloaded: false };
   }
   async inspect(
     id: string,
@@ -48,16 +84,78 @@ export class DownloadManager {
       ).every(Boolean)
     )
       r.state = 'error';
+    const latest =
+      updatedAt ??
+      (await this.metadata.get(`${this.key(id, language)}:latest`));
     if (
       r.state === 'downloaded' &&
-      updatedAt &&
-      r.manifest.updatedAt !== updatedAt
+      latest &&
+      Date.parse(latest) > Date.parse(r.manifest.updatedAt)
     )
       r.state = 'update-available';
     return r;
   }
   private running = new Map<string, Promise<void>>();
+  private updateScan?: Promise<void>;
+  updateDownloaded(
+    fetchUpdate: (current: Manifest) => Promise<Manifest | undefined>,
+  ): Promise<void> {
+    if (this.updateScan) return this.updateScan;
+    this.updateScan = this.scanUpdates(fetchUpdate).finally(() => {
+      this.updateScan = undefined;
+    });
+    return this.updateScan;
+  }
+  private async scanUpdates(
+    fetchUpdate: (current: Manifest) => Promise<Manifest | undefined>,
+  ) {
+    const keys: string[] = JSON.parse(
+      (await this.metadata.get('download-index')) ?? '[]',
+    );
+    for (const key of keys) {
+      try {
+        if (this.running.has(key)) continue;
+        const raw = await this.metadata.get(key);
+        if (!raw) continue;
+        let record = JSON.parse(raw) as DownloadRecord;
+        if (record.state !== 'downloaded') {
+          const previous = await this.metadata.get(`${key}:previous`);
+          if (!previous) continue;
+          record = JSON.parse(previous) as DownloadRecord;
+        }
+        const updated = await fetchUpdate(record.manifest);
+        if (!updated || this.key(updated.id, updated.language) !== key)
+          continue;
+        // The user may have removed or updated this download during the request.
+        const latestRaw = await this.metadata.get(key);
+        if (!latestRaw) continue;
+        const latest = JSON.parse(latestRaw) as DownloadRecord;
+        if (
+          latest.state === 'downloaded' &&
+          Date.parse(latest.manifest.updatedAt) >= Date.parse(updated.updatedAt)
+        )
+          continue;
+        if (
+          Date.parse(updated.updatedAt) > Date.parse(record.manifest.updatedAt)
+        )
+          await this.download(updated);
+      } catch {
+        // An unavailable story or failed update must not stop the remaining stories.
+      }
+    }
+  }
   private tail: Promise<void> = Promise.resolve();
+  private readers = new Map<symbol, Asset[]>();
+  private deferredCleanup = new Map<string, Asset>();
+  retainForReading(manifest: Manifest): () => Promise<void> {
+    const reader = Symbol('reader');
+    this.readers.set(reader, assetsOf(manifest));
+    return async () => {
+      this.readers.delete(reader);
+      await this.tail;
+      await this.removeUnreferenced([...this.deferredCleanup.values()]);
+    };
+  }
   download(
     m: Manifest,
     onProgress: (r: DownloadRecord) => void = () => {},
@@ -81,8 +179,14 @@ export class DownloadManager {
     const key = this.key(m.id, m.language),
       r: DownloadRecord = { manifest: m, state: 'downloading', completed: 0 };
     const previous = await this.inspect(m.id, m.language);
-    if (previous?.state === 'downloaded')
-      await this.metadata.set(`${key}:previous`, JSON.stringify(previous));
+    if (
+      previous?.state === 'downloaded' ||
+      previous?.state === 'update-available'
+    )
+      await this.metadata.set(
+        `${key}:previous`,
+        JSON.stringify({ ...previous, state: 'downloaded' }),
+      );
     const index: string[] = JSON.parse(
       (await this.metadata.get('download-index')) ?? '[]',
     );
@@ -93,6 +197,7 @@ export class DownloadManager {
       );
     const save = async () => {
       await this.metadata.set(key, JSON.stringify(r));
+      this.publish(r);
       onProgress({ ...r });
     };
     await save();
@@ -144,8 +249,14 @@ export class DownloadManager {
       remaining = index.filter((k) => k !== key);
     await this.metadata.remove(key);
     await this.metadata.remove(`${key}:previous`);
+    await this.metadata.remove(`${key}:latest`);
     await this.metadata.set('download-index', JSON.stringify(remaining));
     await this.removeUnreferenced(candidates);
+    this.publish({
+      manifest: record.manifest,
+      state: 'not-downloaded',
+      completed: 0,
+    });
   }
   private async removeUnreferenced(candidates: Asset[]) {
     const keys: string[] = JSON.parse(
@@ -161,12 +272,21 @@ export class DownloadManager {
           );
       }
     }
-    for (const a of candidates)
-      if (!used.has(a.hash)) await this.assets.remove(a);
+    for (const a of candidates) {
+      const reading = [...this.readers.values()].some((assets) =>
+        assets.some((asset) => asset.hash === a.hash),
+      );
+      if (reading) {
+        this.deferredCleanup.set(a.hash, a);
+      } else {
+        if (!used.has(a.hash)) await this.assets.remove(a);
+        this.deferredCleanup.delete(a.hash);
+      }
+    }
   }
   async playable(id: string, language: string) {
     let r = await this.inspect(id, language);
-    if (r?.state !== 'downloaded') {
+    if (r?.state !== 'downloaded' && r?.state !== 'update-available') {
       const old = await this.metadata.get(`${this.key(id, language)}:previous`);
       if (old) {
         const previous = JSON.parse(old) as DownloadRecord;
@@ -180,7 +300,8 @@ export class DownloadManager {
           r = previous;
       }
     }
-    if (r?.state !== 'downloaded') return null;
+    if (r?.state !== 'downloaded' && r?.state !== 'update-available')
+      return null;
     if (
       r.manifest.access === 'premium' &&
       (!r.manifest.offlineUntil ||

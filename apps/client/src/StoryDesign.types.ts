@@ -6,6 +6,7 @@ export type DesignOptions = {
   watch: boolean;
   description?: string;
   previousImage?: string;
+  incomingImage?: string;
   previousVideo?: { url: string; time: number };
   backwards?: boolean;
 };

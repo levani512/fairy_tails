@@ -51,6 +51,91 @@ export function LoadingScreen() {
     </View>
   );
 }
+export function IconButton({
+  label,
+  icon,
+  onPress,
+  active = false,
+  busy = false,
+  progress,
+}: {
+  label: string;
+  icon: React.ComponentProps<typeof Icon>['name'];
+  onPress: () => void;
+  active?: boolean;
+  busy?: boolean;
+  progress?: number;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: c.line,
+        backgroundColor: active ? '#E4ECD5' : '#F5EBD9',
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      {busy && progress !== undefined ? (
+        <DownloadProgress progress={progress} />
+      ) : busy ? (
+        <ActivityIndicator size="small" color={c.ink} />
+      ) : (
+        <Icon
+          name={icon}
+          size={23}
+          color={active ? c.green : c.ink}
+          filled={active && icon === 'heart'}
+        />
+      )}
+    </Pressable>
+  );
+}
+function DownloadProgress({ progress }: { progress: number }) {
+  const percent = Math.max(0, Math.min(100, Math.floor(progress)));
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel="Downloading story"
+      accessibilityValue={{ min: 0, max: 100, now: percent }}
+      style={{ width: 34, alignItems: 'center', gap: 1 }}
+    >
+      <Icon name="download" size={16} color={c.green} />
+      <Text
+        style={{
+          fontSize: 10,
+          lineHeight: 12,
+          fontWeight: '800',
+          color: c.green,
+        }}
+      >
+        {percent}%
+      </Text>
+      <View
+        style={{
+          width: 30,
+          height: 3,
+          borderRadius: 2,
+          backgroundColor: c.line,
+          overflow: 'hidden',
+        }}
+      >
+        <View
+          style={{ width: `${percent}%`, height: 3, backgroundColor: c.green }}
+        />
+      </View>
+    </View>
+  );
+}
 export function StoryCard({
   story,
   onPress,
@@ -58,6 +143,7 @@ export function StoryCard({
   onFavorite,
   status,
   onDownload,
+  downloadProgress,
 }: {
   story: Preview;
   onPress: () => void;
@@ -65,6 +151,7 @@ export function StoryCard({
   onFavorite: () => void;
   status: string;
   onDownload: () => void;
+  downloadProgress?: number;
 }) {
   return (
     <View style={styles.card}>
@@ -125,10 +212,11 @@ export function StoryCard({
             accessibilityRole="button"
             accessibilityLabel={`${status === 'downloaded' ? 'Available offline' : status === 'downloading' ? 'Saving' : status === 'error' ? 'Retry download' : 'Download'} ${story.title}`}
             onPress={onDownload}
+            disabled={status === 'downloading'}
             style={[styles.icon, { marginLeft: 'auto' }]}
           >
             {status === 'downloading' ? (
-              <ActivityIndicator size="small" color={c.ink} />
+              <DownloadProgress progress={downloadProgress ?? 0} />
             ) : (
               <Icon
                 name={
@@ -139,6 +227,7 @@ export function StoryCard({
                       : 'download'
                 }
                 size={22}
+                color={status === 'downloaded' ? c.green : c.ink}
               />
             )}
           </Pressable>

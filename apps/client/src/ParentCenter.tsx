@@ -1,5 +1,5 @@
 import { Text, TextInput, Paper, Icon } from './Storybook';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Modal,
   View,
@@ -8,6 +8,9 @@ import {
   StyleSheet,
   Linking,
   Platform,
+  Animated,
+  Easing,
+  AccessibilityInfo,
   useWindowDimensions,
 } from 'react-native';
 import type { Language, Tag } from '../../../packages/shared/src/index';
@@ -56,6 +59,26 @@ export function ParentCenter({
   extras?: React.ReactNode;
 }) {
   const { width } = useWindowDimensions();
+  const popupScale = useRef(new Animated.Value(0.88)).current;
+  useEffect(() => {
+    let active = true;
+    popupScale.setValue(0.88);
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
+      if (!active) return;
+      if (reduced) popupScale.setValue(1);
+      else
+        Animated.timing(popupScale, {
+          toValue: 1,
+          duration: 250,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+    });
+    return () => {
+      active = false;
+      popupScale.stopAnimation();
+    };
+  }, [popupScale]);
   const [challenge] = useState(() => ({
     a: 3 + Math.floor(Math.random() * 7),
     b: 3 + Math.floor(Math.random() * 7),
@@ -198,7 +221,9 @@ export function ParentCenter({
           onPress={onClose}
           style={StyleSheet.absoluteFill}
         />
-        <View style={s.panel}>
+        <Animated.View
+          style={[s.panel, { transform: [{ scale: popupScale }] }]}
+        >
           <Paper />
           <View style={s.header}>
             <View>
@@ -636,7 +661,7 @@ export function ParentCenter({
               Back to stories
             </Button>
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

@@ -9,6 +9,30 @@ is needed to load online stories and media.
 
 ## Local Windows build
 
+### Current design (recommended test build)
+
+The current story/quiz presentation uses web CSS. The Android reader shell in
+`apps/android-reader` embeds the exported web UI in a fullscreen WebView, so it
+matches the browser design instead of using the older native player layout.
+It serves packaged assets at the frontend origin; API calls still go to the
+online backend. It does not load the deployed frontend or require Metro.
+
+With JDK 17 selected in `JAVA_HOME`, run:
+
+```powershell
+./scripts/build-android-reader.ps1
+.local/android-sdk/platform-tools/adb.exe install -r artifacts/FairyTails-1.0.1-test.apk
+```
+
+The script uses the existing generated Android Gradle wrapper, SDK, launcher
+resources, and test signing key. On a fresh checkout, generate those with the
+Expo prebuild command below first. Output: `artifacts/FairyTails-1.0.1-test.apk`.
+The shell keeps navigation within the app and opens external HTTPS links in
+the browser. Provider sign-in callbacks require separate native integration
+before a store release; this is a reader test package.
+
+### Earlier native build
+
 Install the workspace dependencies first. Use JDK 17 and an Android SDK containing
 platform 37, build tools 37.0.0, NDK 27.1.12297006 and CMake 3.31.6. Set `JAVA_HOME`
 and `ANDROID_HOME` to their installation directories.
