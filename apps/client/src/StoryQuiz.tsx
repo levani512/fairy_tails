@@ -26,6 +26,10 @@ import { QuizConfetti } from './QuizConfetti';
 import type { QuizAttempt } from '../../../packages/shared/src/family';
 import { quizChild, recordAttempt } from './family-store';
 import { randomUUID } from './uuid';
+import { quizResultMessage } from './quiz-result';
+import { api } from './api';
+import { assetStore } from './storageAdapter';
+import type { Preview } from '../../../packages/shared/src/index';
 
 export function StoryQuiz({
   title,
@@ -50,6 +54,18 @@ export function StoryQuiz({
   storyId: string;
   language: Language;
 }) {
+  const [thumbnailUrl, setThumbnailUrl] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    setThumbnailUrl(undefined);
+    void api.get<Preview>(`/stories/${encodeURIComponent(storyId)}/preview`, { language })
+      .then(async (preview) => {
+        const url = await assetStore.resolve(preview.thumbnail ?? preview.cover);
+        if (active) setThumbnailUrl(url);
+      })
+      .catch(() => { /* The downloaded cover remains available offline. */ });
+    return () => { active = false; };
+  }, [storyId, language]);
   const { width, height } = useReaderDimensions();
   const layout = readerLayout(width, height, aspect);
   const [index, setIndex] = useState(0);
@@ -244,7 +260,7 @@ export function StoryQuiz({
         onMusic={() => updateSettings({ backgroundMusic: !quizMusic })}
         onEffects={() => updateSettings({ soundEffects: !quizSound })}
       >
-        {({ largeText }) => (
+        {() => (
           <>
             <Music
               config={music}
@@ -252,8 +268,10 @@ export function StoryQuiz({
               duck={false}
             />
             <QuizDesign
+              onHome={exit}
               title={title}
               coverUrl={coverUrl}
+              thumbnailUrl={thumbnailUrl}
               index={index}
               total={questions.length}
               question={question}
@@ -268,7 +286,6 @@ export function StoryQuiz({
                 if (!locked.current && !finished) setSelected(value);
               }}
               onNext={next}
-              largeText={largeText}
               onRetry={() => {
                 locked.current = false;
                 responses.current = [];
@@ -368,7 +385,7 @@ export function StoryQuiz({
             pointerEvents="none"
             style={[
               StyleSheet.absoluteFill,
-              { backgroundColor: 'rgba(255, 255, 255, 0.9)' },
+              { backgroundColor: 'transparent' },
             ]}
           />
           <ScrollView
@@ -406,16 +423,17 @@ export function StoryQuiz({
                   gap: 20,
                 }}
               >
-                <Text accessibilityRole="header" style={styles.question}>
+                <Text accessibilityRole="header" style={[styles.question, { fontSize: 32, marginBottom: 24, color: '#4f873d' }]}>
                   Quiz complete!
                 </Text>
-                <Text accessibilityRole="alert" style={styles.question}>
+                <Text style={styles.question}>{quizResultMessage(score, scoredCount)}</Text>
+                <Text accessibilityRole="alert" style={[styles.question, { marginTop: 18 }]}>
                   {scoredCount > 0
                     ? `You got ${score} out of ${scoredCount} correct.`
                     : 'You’ve explored every question!'}
                 </Text>
                 {!!saveNotice && (
-                  <Text style={styles.caption}>{saveNotice}</Text>
+                  <Text style={[styles.caption, { marginTop: 32 }]}>{saveNotice}</Text>
                 )}
                 <View style={{ width: '30%' }}>
                   {button('Try again', () => {

@@ -14,10 +14,10 @@ import type {
   StoryDesignProps,
   DesignSceneProps,
   EndingProps,
-  QuizDesignProps,
 } from './StoryDesign.types';
 import { Icon } from './StoryDesignIcons';
 import './StoryDesign.css';
+export { QuizDesign } from './QuizDesign.web';
 
 // Capture the visible page before React replaces its media on navigation.
 export function captureTurningPage(): Pick<
@@ -29,8 +29,7 @@ export function captureTurningPage(): Pick<
   const preview = document.querySelector<HTMLImageElement>(
     '.ft-illustration-surface .ft-incoming-frame',
   );
-  if (preview?.src)
-    return { previousImage: preview.currentSrc || preview.src };
+  if (preview?.src) return { previousImage: preview.currentSrc || preview.src };
   const media = document.querySelector('.ft-illustration-card .ft-media');
   const video = media?.querySelector('video');
   if (video) {
@@ -93,7 +92,7 @@ export function StoryDesign(p: StoryDesignProps) {
       observer.disconnect();
       window.removeEventListener('resize', fit);
     };
-  }, [p.title, watch]);
+  }, [p.title, p.isEnding, watch]);
   useEffect(() => {
     if (!settings) return;
     const dismiss = (event: PointerEvent) => {
@@ -156,20 +155,20 @@ export function StoryDesign(p: StoryDesignProps) {
       >
         <header className="ft-topbar">
           <div className="ft-story-brand">
-            <span className="ft-app-logo" aria-label="FairyTails">
-              <Icon name="book" size={24} />
-            </span>
             <span ref={titleRef} className="ft-story-header-title">
               {p.title}
             </span>
           </div>
-          {p.quiz ? <div /> : pageControls}
+          {p.quiz || p.isEnding ? <div /> : pageControls}
           <div className="ft-utility-controls">
             {!p.quiz && (
               <button
                 className={`ft-round-button ft-play-button ${!p.paused ? 'ft-is-playing' : ''}`}
+                style={p.isEnding ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
+                aria-hidden={p.isEnding || undefined}
+                tabIndex={p.isEnding ? -1 : undefined}
                 aria-label={p.paused ? 'Play story' : 'Pause story'}
-                disabled={p.disabled}
+                disabled={p.disabled || p.isEnding}
                 onClick={p.onPause}
               >
                 <Icon name={p.paused ? 'play' : 'pause'} size={20} />
@@ -186,10 +185,13 @@ export function StoryDesign(p: StoryDesignProps) {
               </button>
               {settings && (
                 <div className="ft-settings-panel">
-                  <span className="ft-settings-label">Reading settings</span>
-                  {toggle('Large text', largeText, () =>
-                    setLargeText(!largeText),
-                  )}
+                  <span className="ft-settings-label">
+                    {p.quiz ? 'Quiz settings' : 'Reading settings'}
+                  </span>
+                  {!p.quiz &&
+                    toggle('Large text', largeText, () =>
+                      setLargeText(!largeText),
+                    )}
                   {toggle('Background music', p.music, p.onMusic)}
                   {toggle('Sound effects', p.effects, p.onEffects)}
                   {!p.quiz &&
@@ -228,9 +230,14 @@ export function StoryDesign(p: StoryDesignProps) {
             </button>
           </div>
         </header>
-        {p.children({ largeText, watch })}
+        {p.children({
+          largeText,
+          watch,
+          pageNumber: p.index + 1,
+          pageCount: p.total,
+        })}
         {!p.quiz && (
-          <footer className="ft-portrait-navigation">{pageControls}</footer>
+          <footer className="ft-portrait-navigation">{!p.isEnding && pageControls}</footer>
         )}
         {p.rotate && (
           <div
@@ -300,11 +307,32 @@ export function DesignScene(p: DesignSceneProps) {
         '--ft-visible-illustration-top',
         `${bounds.top - shell.getBoundingClientRect().top}px`,
       );
+      shell?.style.setProperty(
+        '--ft-visible-illustration-right-gap',
+        `${shell.getBoundingClientRect().right - bounds.right}px`,
+      );
+      shell?.style.setProperty(
+        '--ft-visible-illustration-bottom',
+        `${bounds.bottom - shell.getBoundingClientRect().top}px`,
+      );
+      shell?.style.setProperty(
+        '--ft-visible-illustration-center-x',
+        `${bounds.left + bounds.width / 2 - shell.getBoundingClientRect().left}px`,
+      );
+      const panel = layout.querySelector<HTMLElement>('.ft-story-copy');
+      if (shell && panel) {
+        shell.style.setProperty(
+          '--ft-story-panel-bottom',
+          `${panel.getBoundingClientRect().bottom - shell.getBoundingClientRect().top}px`,
+        );
+      }
     };
     updateHeight();
     const observer = new ResizeObserver(updateHeight);
     observer.observe(surface);
     observer.observe(layout);
+    const panel = layout.querySelector<HTMLElement>('.ft-story-copy');
+    if (panel) observer.observe(panel);
     return () => observer.disconnect();
   }, []);
   const clipId = `paper-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -454,13 +482,10 @@ export function DesignScene(p: DesignSceneProps) {
             </>
           )}
           {!p.ending && (
-            <button
-              className="ft-sparkle-button"
-              aria-label="Replay narration and animation"
-              onClick={p.replay}
-            >
-              <Icon name="sparkles" size={24} />
-            </button>
+            <div className="ft-illustration-page-label">
+              <span className="ft-page-current">{p.pageNumber}</span>
+              <span className="ft-page-total"> / {p.pageCount}</span>
+            </div>
           )}
         </div>
       </figure>
@@ -497,7 +522,7 @@ export function DesignScene(p: DesignSceneProps) {
               </div>
               {p.error && (
                 <p className="ft-playback-note">
-                  {p.error} Tap replay if playback is blocked.
+                  {p.error} Tap Play if playback is blocked.
                 </p>
               )}
             </div>
@@ -512,11 +537,7 @@ export function DesignEnding(p: EndingProps) {
   return (
     <div className="ft-finish-content">
       <div className="ft-finish-actions">
-        <button disabled={p.disabled} onClick={p.onHome}>
-          <Icon name="home" size={22} />
-          <span>Home</span>
-        </button>
-        <button disabled={p.disabled} onClick={p.onReplay}>
+        <button className="ft-ending-replay" disabled={p.disabled} onClick={p.onReplay}>
           <Icon name="replay" size={22} />
           <span>Replay</span>
         </button>
@@ -528,140 +549,11 @@ export function DesignEnding(p: EndingProps) {
           <Icon name="quiz" size={22} />
           <span>Take a Quiz</span>
         </button>
+        <button className="ft-ending-share" disabled={p.disabled} onClick={p.onShare}>
+          <Icon name="share" size={22} />
+          <span>Share</span>
+        </button>
       </div>
-    </div>
-  );
-}
-
-function DesignConfetti() {
-  return (
-    <div className="ft-quiz-confetti" aria-hidden="true">
-      {Array.from({ length: 36 }, (_, i) => (
-        <span
-          key={i}
-          style={
-            {
-              '--confetti-x': `${Math.cos(i * 2.4) * (100 + i * 5)}px`,
-              '--confetti-y': `${Math.sin(i * 2.4) * (100 + i * 4)}px`,
-              '--confetti-rotation': `${i * 47}deg`,
-              '--confetti-color': [
-                '#f4a339',
-                '#65bec4',
-                '#e66c4d',
-                '#87b977',
-                '#b897d6',
-              ][i % 5],
-            } as React.CSSProperties
-          }
-        />
-      ))}
-    </div>
-  );
-}
-
-export function QuizDesign(p: QuizDesignProps) {
-  const area = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    area.current?.scrollTo({ top: 0 });
-  }, [p.index]);
-  return (
-    <div
-      className={`ft-story-layout ft-quiz-layout ${p.largeText ? 'ft-large-quiz' : ''}`}
-    >
-      <section
-        className="ft-quiz-area"
-        style={
-          {
-            '--ft-quiz-cover': p.coverUrl
-              ? `url(${JSON.stringify(p.coverUrl)})`
-              : 'none',
-          } as React.CSSProperties
-        }
-      >
-        {(p.feedback === 'correct' || p.finished) && (
-          <DesignConfetti key={`${p.index}-${p.finished}`} />
-        )}
-        <div
-          ref={area}
-          className={`ft-quiz-content ${p.finished ? 'ft-completed' : !p.question?.answers.length ? 'ft-open-question' : ''}`}
-        >
-          {p.finished ? (
-            <>
-              <h1>Quiz complete!</h1>
-              <p>
-                {p.scoredCount
-                  ? `You got ${p.score} out of ${p.scoredCount} correct.`
-                  : 'You’ve explored every question!'}
-              </p>
-              {p.notice && <p className="ft-playback-note">{p.notice}</p>}
-              <button className="ft-quiz-next" onClick={p.onRetry}>
-                Try again
-              </button>
-            </>
-          ) : (
-            <>
-              <h1>{p.question?.question}</h1>
-              <div
-                className={`ft-quiz-answers ${p.question?.answers.length === 4 ? 'ft-quiz-answers-grid' : ''}`}
-                role="radiogroup"
-                aria-label="Answers"
-              >
-                {p.question?.answers.map((answer, i) => (
-                  <button
-                    key={i}
-                    role="radio"
-                    aria-checked={p.selected === i}
-                    disabled={!!p.feedback}
-                    className={`${p.selected === i ? 'ft-selected' : ''} ${p.selected === i && p.feedback ? `ft-${p.feedback}` : ''}`}
-                    onClick={() => p.onSelect(i)}
-                  >
-                    <span>{String.fromCharCode(65 + i)}.</span>
-                    {answer}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </section>
-      <aside className="ft-story-copy ft-quiz-sidebar">
-        <div className="ft-quiz-navigation">
-          <div
-            className="ft-quiz-dots"
-            aria-label={
-              p.finished
-                ? 'Quiz complete'
-                : `Question ${p.index + 1} of ${p.total}`
-            }
-          >
-            {Array.from({ length: p.total }, (_, i) => (
-              <button
-                key={i}
-                className={i === p.index ? 'ft-active' : ''}
-                aria-label={`Question ${i + 1}`}
-                aria-current={i === p.index ? 'step' : undefined}
-                disabled
-              />
-            ))}
-          </div>
-          {!p.finished && (
-            <button
-              className="ft-quiz-next"
-              onClick={p.onNext}
-              disabled={p.nextDisabled}
-            >
-              {p.feedback === 'correct'
-                ? 'Correct!'
-                : p.feedback === 'wrong'
-                  ? 'Not quite'
-                  : p.index === p.total - 1
-                    ? 'Finish'
-                    : 'Next'}
-              <Icon name="forward" size={20} />
-            </button>
-          )}
-        </div>
-      </aside>
     </div>
   );
 }

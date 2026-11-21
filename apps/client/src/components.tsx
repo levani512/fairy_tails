@@ -91,11 +91,29 @@ export function IconButton({
         <ActivityIndicator size="small" color={c.ink} />
       ) : (
         <Icon
-          name={icon}
+          name={icon === 'downloaded' ? 'download' : icon}
           size={23}
           color={active ? c.green : c.ink}
           filled={active && icon === 'heart'}
         />
+      )}
+      {!busy && icon === 'downloaded' && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            right: -4,
+            bottom: -4,
+            width: 16,
+            height: 16,
+            borderRadius: 8,
+            backgroundColor: '#4f873d',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name="check" size={12} color="#ffffff" />
+        </View>
       )}
     </Pressable>
   );

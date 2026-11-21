@@ -5,7 +5,8 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.SystemClock;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.OrientationEventListener;
 import android.view.View;
 import android.webkit.*;
@@ -23,31 +24,44 @@ public class MainActivity extends Activity {
     private int physicalRotation = -1;
     private int entryRotation = -1;
     private int rotationCandidate = -1;
-    private long candidateSince;
+    private final Handler rotationHandler = new Handler(Looper.getMainLooper());
+    private final Runnable confirmRotation = () -> {
+        if (!inPlayer || !waitingForRotation || rotationCandidate == -1) return;
+        // Once held sideways, or turned away from the entry orientation, let
+        // Android handle all further turns (including an immediate portrait turn).
+        if (rotationCandidate % 2 == 1 || rotationCandidate != entryRotation) {
+            waitingForRotation = false;
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+        }
+    };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         rotationListener = new OrientationEventListener(this) {
             @Override public void onOrientationChanged(int angle) {
-                if (angle == ORIENTATION_UNKNOWN) return;
+                if (angle == ORIENTATION_UNKNOWN) {
+                    rotationHandler.removeCallbacks(confirmRotation);
+                    rotationCandidate = -1;
+                    return;
+                }
                 int nearest = ((angle + 45) / 90) % 4;
                 int distance = Math.abs(angle - nearest * 90);
                 distance = Math.min(distance, 360 - distance);
                 // Ignore diagonal movement and require a stable physical turn.
-                if (distance > 30) { rotationCandidate = -1; return; }
-                if (nearest != rotationCandidate) {
-                    rotationCandidate = nearest;
-                    candidateSince = SystemClock.elapsedRealtime();
+                if (distance > 30) {
+                    rotationHandler.removeCallbacks(confirmRotation);
+                    rotationCandidate = -1;
                     return;
                 }
-                if (SystemClock.elapsedRealtime() - candidateSince < 350) return;
                 physicalRotation = nearest;
-                if (!inPlayer || !waitingForRotation) return;
-                if (entryRotation == -1) entryRotation = nearest;
-                else if (nearest != entryRotation) {
-                    waitingForRotation = false;
-                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+                if (inPlayer && waitingForRotation && entryRotation == -1) entryRotation = nearest;
+                if (nearest != rotationCandidate) {
+                    rotationCandidate = nearest;
+                    rotationHandler.removeCallbacks(confirmRotation);
+                    // OrientationEventListener reports changes, not a continuous
+                    // stream: confirm with a timer even when the phone stops moving.
+                    rotationHandler.postDelayed(confirmRotation, 200);
                 }
             }
         };
@@ -57,6 +71,7 @@ public class MainActivity extends Activity {
         setContentView(web);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setUserAgentString(settings.getUserAgentString() + " FairyTailsAndroid/1");
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
@@ -96,6 +111,19 @@ public class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if ("fairytails".equals(uri.getScheme()) && "share-app".equals(uri.getHost())) {
+                    Uri current = Uri.parse(view.getUrl() == null ? "" : view.getUrl());
+                    if (request.isForMainFrame() && request.hasGesture()
+                        && "https".equals(current.getScheme()) && HOST.equals(current.getHost())) {
+                        Intent share = new Intent(Intent.ACTION_SEND);
+                        share.setType("text/plain");
+                        share.putExtra(Intent.EXTRA_SUBJECT, "FairyTails");
+                        share.putExtra(Intent.EXTRA_TEXT,
+                            "Read, watch and explore stories with FairyTails! https://" + HOST);
+                        startActivity(Intent.createChooser(share, "Share FairyTails"));
+                    }
+                    return true;
+                }
                 if ("https".equals(uri.getScheme()) && HOST.equals(uri.getHost())) return false;
                 if ("https".equals(uri.getScheme())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) {}
@@ -122,10 +150,12 @@ public class MainActivity extends Activity {
         inPlayer = player;
         waitingForRotation = player;
         entryRotation = physicalRotation;
+        rotationHandler.removeCallbacks(confirmRotation);
         // Start sideways even when the phone is held upright. Unlock on the
         // next physical turn, rather than snapping straight back to portrait.
         setRequestedOrientation(player ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        if (player && rotationCandidate != -1) rotationHandler.postDelayed(confirmRotation, 200);
     }
     private static WebResourceResponse missing() {
         return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
@@ -142,12 +172,19 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
-    @Override protected void onPause() { rotationListener.disable(); web.onPause(); super.onPause(); }
+    @Override protected void onPause() {
+        rotationHandler.removeCallbacks(confirmRotation);
+        rotationCandidate = -1;
+        rotationListener.disable(); web.onPause(); super.onPause();
+    }
     @Override protected void onResume() {
         super.onResume();
         web.onResume();
         if (rotationListener.canDetectOrientation()) rotationListener.enable();
     }
     @Override protected void onSaveInstanceState(Bundle state) { web.saveState(state); super.onSaveInstanceState(state); }
-    @Override protected void onDestroy() { rotationListener.disable(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        rotationHandler.removeCallbacks(confirmRotation);
+        rotationListener.disable(); web.destroy(); super.onDestroy();
+    }
 }

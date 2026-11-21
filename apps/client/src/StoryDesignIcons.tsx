@@ -12,6 +12,7 @@ export function Icon({
     | 'close'
     | 'sound'
     | 'sparkles'
+    | 'share'
     | 'home'
     | 'replay'
     | 'quiz'
@@ -30,6 +31,12 @@ export function Icon({
     'aria-hidden': true,
   };
 
+  if (name === 'share')
+    return (
+      <svg {...common}>
+        <path d="M12 16V3m-4 4 4-4 4 4M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8" />
+      </svg>
+    );
   if (name === 'back')
     return (
       <svg {...common}>

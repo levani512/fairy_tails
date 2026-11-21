@@ -226,8 +226,11 @@
   box-shadow: 0 5px 0 #c95036;
 }
 
-.ft-story-reader .ft-play-button {
-  box-shadow: 0 3px 10px rgb(60 66 57 / 7%);
+.ft-story-app .ft-reader-shell .ft-utility-controls > .ft-play-button {
+  box-shadow: 0 3px 0 #3a969c;
+}
+.ft-story-app .ft-reader-shell .ft-utility-controls > .ft-play-button.ft-is-playing {
+  box-shadow: 0 3px 0 #c95036;
 }
 
 .ft-icon-button {
@@ -685,9 +688,7 @@
 .ft-quiz-area::before {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(rgb(255 253 248 / 55%), rgb(255 253 248 / 55%)),
-    var(--ft-quiz-cover, none) center / cover;
+  background: var(--ft-quiz-cover, none) center / cover;
   transform: scale(1.3);
   transform-origin: center;
   content: '';
@@ -1318,7 +1319,7 @@
   overflow-y: auto;
 }
 .ft-story-reader .ft-story-copy.ft-finish-panel {
-  border: 1px solid #ead995;
+  border: 0;
   border-radius: 18px;
   background: transparent;
   box-shadow: none;
@@ -2185,6 +2186,163 @@
   height: 20px;
   pointer-events: none;
 }
+
+.ft-illustration-page-label {
+  display: none;
+}
+
+/* Phone landscape experiment: title above artwork, controls on the right. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) {
+    --ft-phone-navigation-space: 72px;
+    --ft-phone-art-width: calc((100dvh - 64px - 2 * var(--iphone_space)) * 2752 / 1536);
+    --ft-phone-panel-left: calc(2 * var(--iphone_space) + max(0px, var(--ft-notch-left, 0px) - 16px) + var(--ft-phone-art-width));
+    display: flex;
+    flex-direction: column;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar {
+    order: 0;
+    flex-shrink: 0;
+    border-bottom: 0;
+    border-top: 0;
+    background: transparent;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-story-layout {
+    order: 1;
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-settings-panel {
+    top: calc(100% + 10px);
+    bottom: auto;
+    left: 0;
+    right: auto;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-brand {
+    position: absolute;
+    top: 0;
+    left: calc(var(--iphone_space) + max(0px, var(--ft-notch-left, 0px) - 16px));
+    width: calc((100dvh - 64px - 2 * var(--iphone_space)) * 2752 / 1536);
+    height: 64px;
+    margin: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-brand .ft-app-logo {
+    display: none;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-header-title {
+    width: auto;
+    max-width: calc(100% - 100px);
+    text-align: center;
+    font-size: 26px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls {
+    display: contents;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-settings-wrap {
+    position: fixed;
+    top: 12px;
+    left: calc(49px + var(--iphone_space) + max(0px, var(--ft-notch-left, 0px) - 16px));
+    right: auto;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls > .ft-play-button {
+    position: fixed;
+    top: 12px;
+    bottom: auto;
+    left: calc(var(--ft-phone-panel-left) - var(--iphone_space) - 40px);
+    right: auto;
+    margin-right: 0;
+    box-shadow: 0 3px 0 #3a969c;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls > .ft-play-button.ft-is-playing {
+    box-shadow: 0 3px 0 #c95036;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-topbar > .ft-page-controls {
+    position: fixed;
+    bottom: calc((var(--ft-phone-navigation-space) + 1px - 40px) / 2);
+    left: calc(50% + var(--ft-phone-panel-left) / 2);
+    right: auto;
+    transform: translateX(-50%);
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy:not(.ft-finish-panel) {
+    top: calc(-64px - var(--iphone_space));
+    height: 100dvh;
+    align-self: start;
+    padding-top: 12px;
+    padding-bottom: var(--ft-phone-navigation-space);
+    border-radius: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-close-button {
+    position: fixed;
+    top: 12px;
+    left: calc(var(--iphone_space) + max(0px, var(--ft-notch-left, 0px) - 16px));
+    right: auto;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-topbar .ft-page-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 40px;
+    line-height: 1;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-illustration-page-label {
+    display: none;
+    align-items: baseline;
+    gap: 3px;
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    z-index: 4;
+    padding: 1px 12px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 2px 6px rgb(60 66 57 / 10%);
+    pointer-events: none;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-sparkle-button {
+    display: none;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy.ft-finish-panel {
+    position: relative;
+    top: calc(-64px - var(--iphone_space));
+    align-self: start;
+    height: 100dvh;
+    width: calc(100% + var(--iphone_space));
+    margin-left: 0;
+    margin-right: calc(-1 * var(--iphone_space));
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    display: block;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-finish-panel .ft-finish-content {
+    position: absolute;
+    top: calc((var(--ft-visible-illustration-top, 73px) + var(--ft-visible-illustration-bottom, 100%)) / 2);
+    left: 12px;
+    width: calc(100% - 24px);
+    height: auto;
+    transform: translateY(-50%);
+    padding: 16px 12px;
+    border: 0;
+    border-radius: 18px;
+    background: transparent;
+  }
+  .ft-story-reader .ft-finish-actions button {
+    min-height: 48px;
+    padding-block: 8.4px;
+    font-size: 15.6px;
+  }
+  .ft-story-reader .ft-finish-actions button svg {
+    width: 26.4px;
+    height: 26.4px;
+    flex-shrink: 0;
+  }
+}
 .ft-story-copy.ft-more-above::before {
   top: 0;
   background: linear-gradient(to bottom, rgb(112 83 25 / 20%), transparent);
@@ -2196,5 +2354,501 @@
 @media (max-height: 520px) and (orientation: landscape) {
   .ft-story-reader:not(.ft-watch-reader) .ft-story-copy:not(.ft-finish-panel) {
     padding-inline: 12px;
+  }
+}
+
+/* Phone landscape quizzes share the reader's artwork and full-height text panel. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-quiz-reader {
+    --iphone_space: 9px;
+    --ft-phone-art-width: calc((100dvh - 82px) * 2752 / 1536);
+    --ft-phone-panel-left: calc(18px + max(0px, var(--ft-notch-left, 0px) - 16px) + var(--ft-phone-art-width));
+  }
+  .ft-quiz-reader .ft-topbar {
+    height: 64px;
+    border: 0;
+    background: transparent;
+  }
+  .ft-quiz-reader .ft-story-brand {
+    position: absolute;
+    top: 0;
+    left: calc(9px + max(0px, var(--ft-notch-left, 0px) - 16px));
+    width: var(--ft-phone-art-width);
+    height: 64px;
+    margin: 0;
+    justify-content: center;
+  }
+  .ft-quiz-reader .ft-story-header-title {
+    width: auto;
+    max-width: calc(100% - 180px);
+    font-size: 26px;
+    text-align: center;
+  }
+  .ft-quiz-reader .ft-utility-controls { display: contents; }
+  .ft-quiz-reader .ft-icon-button { width: 40px; height: 40px; }
+  .ft-quiz-reader .ft-close-button,
+  .ft-quiz-reader .ft-settings-wrap {
+    position: fixed;
+    top: 12px;
+    right: auto;
+    left: calc(9px + max(0px, var(--ft-notch-left, 0px) - 16px));
+  }
+  .ft-quiz-reader .ft-settings-wrap {
+    left: calc(58px + max(0px, var(--ft-notch-left, 0px) - 16px));
+  }
+  .ft-quiz-reader .ft-settings-panel { left: 0; right: auto; top: calc(100% + 10px); }
+  .ft-quiz-reader .ft-quiz-layout {
+    height: calc(100dvh - 64px);
+    padding: 9px;
+    padding-left: calc(9px + max(0px, var(--ft-notch-left, 0px) - 16px));
+    gap: 9px;
+    grid-template-columns: var(--ft-phone-art-width) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  [data-illustration-safe='true'] .ft-quiz-reader .ft-quiz-area,
+  .ft-quiz-reader .ft-quiz-area {
+    margin-left: 0;
+    transform: none;
+    border: 0;
+    border-radius: 18px;
+    box-shadow: none;
+  }
+  .ft-quiz-reader .ft-quiz-content {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: 88%;
+    height: 100%;
+    margin: 0 auto;
+    padding: 38px 0 8px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .ft-quiz-reader .ft-quiz-content h1 {
+    min-height: 0;
+    flex-shrink: 0;
+    margin: 0 0 12px;
+    padding: 10px 16px;
+    border: 1px solid #ead995;
+    border-radius: 14px;
+    background: rgb(255 253 248 / 94%);
+    font-size: 22px;
+  }
+  .ft-quiz-reader .ft-quiz-answers {
+    width: calc((100% - 14px) / 2);
+    --ft-quiz-answer-height: 46px;
+    --answer-gap: 14px;
+    transform: translateY(-8px);
+  }
+  .ft-quiz-reader .ft-quiz-answers.ft-quiz-answers-grid { width: 100%; }
+  .ft-quiz-reader .ft-quiz-answers button { min-width: 0; padding: 6px 10px; }
+  .ft-quiz-reader .ft-quiz-sidebar {
+    position: relative;
+    top: -73px;
+    width: calc(100% + 9px);
+    height: 100dvh;
+    padding: 0;
+    border: 1px solid #ead995;
+    border-radius: 0;
+    background: #fff4bd;
+    overflow: visible;
+  }
+  .ft-quiz-reader .ft-quiz-navigation {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    justify-content: center;
+    gap: 12px;
+    transform: none;
+  }
+  .ft-quiz-reader .ft-quiz-next { min-height: 42px; width: 120px; font-size: 18px; }
+  .ft-quiz-reader .ft-quiz-navigation > .ft-quiz-next {
+    min-height: 54.6px;
+    width: min(156px, calc(100% - 24px));
+    font-size: 23.4px;
+    color: #fff;
+    background: #39a8cf;
+    box-shadow: 0 4px 0 #2583a5;
+  }
+  .ft-quiz-reader .ft-quiz-navigation > .ft-quiz-next:disabled {
+    color: #537e90;
+    background: #c6e7f3;
+    box-shadow: 0 4px 0 #a0cadb;
+  }
+  .ft-quiz-reader .ft-quiz-navigation > .ft-quiz-next svg { width: 31.2px; height: 31.2px; }
+  .ft-quiz-reader .ft-quiz-dots {
+    position: absolute;
+    top: calc(50% + 47px);
+    bottom: auto;
+    left: 0;
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 9px;
+    z-index: 3;
+  }
+  .ft-quiz-reader .ft-quiz-dots button { background: rgb(255 255 255 / 55%); border: 1px solid #79583b; }
+  .ft-quiz-reader .ft-quiz-dots button.ft-active {
+    background: #fff;
+    box-shadow: 0 0 0 2px rgb(90 66 33 / 25%);
+  }
+}
+
+/* Phone landscape Watch mode: centered artwork and a vertical control stack. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-story-reader.ft-watch-reader {
+    --ft-watch-side-gap: max(74px, calc(var(--ft-notch-left, 0px) + 9px), calc(var(--ft-notch-right, 0px) + 9px));
+  }
+  .ft-story-reader.ft-watch-reader .ft-story-layout.ft-watch-mode {
+    padding: 6px var(--ft-watch-side-gap);
+  }
+  [data-illustration-safe='true'] .ft-story-reader.ft-watch-reader .ft-illustration-card,
+  .ft-story-reader.ft-watch-reader .ft-illustration-card {
+    margin-left: 0;
+    margin-right: 0;
+  }
+  .ft-story-reader.ft-watch-reader .ft-utility-controls .ft-icon-button,
+  .ft-story-reader.ft-watch-reader .ft-utility-controls .ft-play-button {
+    width: 48px;
+    height: 48px;
+  }
+  .ft-story-reader.ft-watch-reader .ft-close-button,
+  .ft-story-reader.ft-watch-reader .ft-settings-wrap,
+  .ft-story-reader.ft-watch-reader .ft-utility-controls .ft-play-button {
+    position: absolute;
+    left: auto;
+    right: calc(var(--ft-visible-illustration-right-gap, var(--ft-watch-side-gap)) / 2 - 24px);
+    bottom: auto;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+  .ft-story-reader.ft-watch-reader .ft-close-button { top: calc(50% - 60px); }
+  .ft-story-reader.ft-watch-reader .ft-settings-wrap { top: 50%; }
+  .ft-story-reader.ft-watch-reader .ft-utility-controls .ft-play-button { top: calc(50% + 60px); }
+  .ft-story-reader.ft-watch-reader .ft-utility-controls svg { width: 24px; height: 24px; }
+  .ft-story-reader.ft-watch-reader .ft-settings-panel {
+    top: 50%;
+    right: calc(100% + 12px);
+    transform: translateY(-50%);
+  }
+}
+
+/* Tablet landscape reading keeps page navigation below the story. */
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) {
+    display: flex;
+    flex-direction: column;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar {
+    flex: 0 0 84px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar > .ft-page-controls {
+    display: none;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-story-layout {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-illustration-surface {
+    top: 0;
+    transform: translateX(-50%);
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy {
+    align-self: start;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-portrait-navigation {
+    display: flex;
+    flex: 0 0 80px;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 10px 14px 14px;
+  }
+}
+
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) > .ft-portrait-navigation > .ft-page-controls {
+    position: absolute;
+    left: 50%;
+    top: calc((100% + var(--ft-visible-illustration-bottom, 70%)) / 2);
+    transform: translate(-50%, -50%) scale(1.44);
+    transform-origin: center;
+  }
+}
+
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy.ft-finish-panel {
+    height: var(--ft-visible-illustration-height, 100%);
+    align-self: start;
+    padding-block: 0;
+    place-items: center;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-finish-panel .ft-finish-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+    gap: 24px;
+  }
+}
+
+/* Ending actions retain their colors in every reader layout. */
+.ft-finish-actions .ft-ending-replay {
+  color: #ffffff;
+  background: #acd994;
+  border-color: #7bab63;
+  box-shadow: 0 4px 0 #739e5d;
+}
+.ft-finish-actions .ft-ending-share {
+  color: #ffffff;
+  background: #9acfeb;
+  border-color: #67a8ce;
+  box-shadow: 0 4px 0 #609cbd;
+}
+.ft-finish-actions .ft-ending-replay:hover { box-shadow: 0 6px 0 #739e5d; }
+.ft-finish-actions .ft-ending-share:hover { box-shadow: 0 6px 0 #609cbd; }
+.ft-finish-actions .ft-ending-replay:active { box-shadow: 0 1px 0 #739e5d; }
+.ft-finish-actions .ft-ending-share:active { box-shadow: 0 1px 0 #609cbd; }
+
+/* Tablet reading headers use centered titles and opposite-side controls. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .ft-story-reader.ft-reader-shell > .ft-topbar { display: block; }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls {
+    display: contents;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-close-button,
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-settings-wrap,
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-play-button {
+    position: absolute;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-close-button {
+    left: 16.1px;
+    right: auto;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-settings-wrap {
+    left: 82.8px;
+    right: auto;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-play-button {
+    left: auto;
+    right: 16.1px;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-story-brand {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(100% - 310px);
+    margin: 0;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-story-header-title {
+    width: 100%;
+    max-width: 100%;
+    text-align: center;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-settings-panel {
+    left: 0;
+    right: auto;
+  }
+}
+
+@media (min-width: 700px) and (min-height: 600px) {
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls .ft-icon-button,
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls .ft-play-button {
+    width: 52.9px;
+    height: 52.9px;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-close-button svg { width: 25.3px; height: 25.3px; }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-settings-wrap > button svg { width: 24.15px; height: 24.15px; }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-play-button svg { width: 23px; height: 23px; }
+}
+/* Match tablet reading content's top gap to the Exit button's edge inset. */
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) > .ft-story-layout {
+    padding-top: 16.1px;
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) {
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls .ft-icon-button,
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls .ft-play-button {
+    width: 62.1px;
+    height: 62.1px;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-settings-wrap { left: 92px; }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-story-brand { width: calc(100% - 340px); }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls button svg {
+    width: 31.05px;
+    height: 31.05px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-portrait-navigation > .ft-page-controls {
+    transform: scale(1.2);
+    transform-origin: center;
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) {
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-story-header-title {
+    font-size: clamp(29.9px, 3.22vw, 36.8px);
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-portrait-navigation > .ft-page-controls {
+    position: absolute;
+    left: 50%;
+    top: calc((100% + var(--ft-story-panel-bottom, 80%)) / 2);
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+}
+@media (min-width: 700px) and (orientation: portrait) {
+  .ft-story-reader:not(.ft-watch-reader) > .ft-story-layout {
+    padding-top: 16.1px;
+  }
+}
+
+/* Center phone portrait ending actions in the space below the illustration. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy.ft-finish-panel {
+    position: absolute;
+    top: calc((100% + var(--ft-visible-illustration-bottom, 50%)) / 2);
+    left: var(--ft-header-gap, 10px);
+    width: calc(100% - 2 * var(--ft-header-gap, 10px));
+    height: auto;
+    max-height: none;
+    padding-block: 0;
+    transform: translateY(-50%);
+    overflow: visible;
+  }
+  .ft-story-reader .ft-finish-panel .ft-finish-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+  }
+}
+
+/* Tablet ending buttons keep the same dimensions when the device rotates. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .ft-story-reader .ft-finish-panel .ft-finish-content {
+    width: min(280px, calc(max(200px, (max(100dvw, 100dvh) - 40px) / 4.5) - 68px));
+    max-width: 100%;
+  }
+  .ft-story-reader .ft-finish-panel .ft-finish-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+    gap: 24px;
+  }
+  .ft-story-reader .ft-finish-actions button {
+    min-height: 58px;
+    padding: 13px 18px;
+    font-size: 16px;
+    border-radius: 18px;
+  }
+}
+@media (min-width: 700px) and (orientation: portrait) {
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy.ft-finish-panel {
+    position: absolute;
+    top: calc((100% + var(--ft-visible-illustration-bottom, 50%)) / 2);
+    left: 12px;
+    width: calc(100% - 24px);
+    height: auto;
+    max-height: none;
+    padding-block: 0;
+    transform: translateY(-50%);
+    overflow: visible;
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) {
+  .ft-story-reader .ft-finish-panel .ft-finish-content {
+    transform: scale(1.25);
+    transform-origin: center;
+  }
+}
+
+/* Phone portrait reading places the title between Settings and Play. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-utility-controls {
+    display: contents;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-close-button,
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-settings-wrap,
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-play-button {
+    position: absolute;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-close-button {
+    left: var(--ft-header-gap);
+    right: auto;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-settings-wrap {
+    left: calc(var(--ft-story-logo-size) + 2 * var(--ft-header-gap));
+    right: auto;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-play-button {
+    left: auto;
+    right: var(--ft-header-gap);
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-story-brand {
+    left: calc(2 * var(--ft-story-logo-size) + 3 * var(--ft-header-gap));
+    right: calc(var(--ft-story-logo-size) + 2 * var(--ft-header-gap));
+    width: auto;
+    justify-content: center;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-story-header-title {
+    text-align: center;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-settings-panel {
+    left: 0;
+    right: auto;
+  }
+}
+
+/* Tablet Watch mode shares the Read header, reserving its own header row. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .ft-story-reader.ft-watch-reader {
+    display: flex;
+    flex-direction: column;
+  }
+  .ft-story-reader.ft-watch-reader > .ft-topbar {
+    position: relative;
+    inset: auto;
+    flex: 0 0 84px;
+    height: 84px;
+    padding: 12px 14px;
+    border-bottom: 1px solid #eae7dd;
+    background: var(--ft-reader-header-background, #fffdf8);
+    pointer-events: auto;
+  }
+  .ft-story-reader.ft-watch-reader > .ft-topbar .ft-story-brand { display: flex; align-items: center; }
+  .ft-story-reader.ft-watch-reader > .ft-topbar .ft-story-header-title { font-size: clamp(26px, 2.8vw, 32px); }
+  .ft-story-reader.ft-watch-reader > .ft-topbar .ft-icon-button { border-radius: 14px; }
+  .ft-story-reader.ft-watch-reader > .ft-topbar .ft-settings-panel { top: 52px; }
+  .ft-story-reader.ft-watch-reader > .ft-story-layout.ft-watch-mode {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    /* Equal insets center the illustration in the space below the header. */
+    padding-block: 6px;
+  }
+}
+@media (min-width: 700px) and (orientation: portrait) {
+  .ft-story-reader.ft-watch-reader > .ft-topbar {
+    flex-basis: 96px;
+    height: 96px;
+    padding-block: 8px;
+  }
+  .ft-story-reader.ft-watch-reader > .ft-topbar .ft-story-header-title { font-size: clamp(29.9px, 3.22vw, 36.8px); }
+  .ft-story-reader.ft-watch-reader > .ft-topbar .ft-settings-panel { top: 66px; }
+  .ft-story-reader.ft-watch-reader > .ft-story-layout.ft-watch-mode {
+    padding-block: 0;
+  }
+  .ft-story-reader.ft-watch-reader .ft-illustration-card {
+    align-self: start;
+    top: calc(100% / 3);
+    transform: translateY(-50%);
   }
 }

@@ -48,6 +48,7 @@ const paths = {
   close: 'M6 6l12 12M18 6 6 18',
   fullscreen: 'M9 3H3v6M15 3h6v6M21 15v6h-6M9 21H3v-6',
   download: 'M12 2v14M7 12l5 5 5-5M2 11v10a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V11',
+  downloaded: 'M10 2v12M6 10l4 4 4-4M2 9v10h11',
   check: 'M5 12l4 4L20 5',
   quiz: 'M9 4H5v18h14V4h-4M9 2h6v4H9ZM8 12l2 2 5-5M8 18h7',
   trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
@@ -70,7 +71,7 @@ export function Icon({
   color?: string;
   filled?: boolean;
 }) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${paths[name]}" fill="${filled ? color : 'none'}" stroke="${color}" stroke-width="${name === 'download' ? 2.4 : 1.8}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${paths[name]}" fill="${filled ? color : 'none'}" stroke="${color}" stroke-width="${name === 'download' || name === 'downloaded' ? 2.4 : 1.8}" stroke-linecap="round" stroke-linejoin="round"/>${name === 'downloaded' ? `<circle cx="18" cy="17" r="6" fill="#4f873d"/><path d="m15 17 2 2 4-4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` : ''}</svg>`;
   return (
     <Image
       accessible={false}

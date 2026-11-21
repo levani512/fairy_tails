@@ -1,3 +1,4 @@
+import { shareApp } from './share-app';
 import { useReaderSettings } from './reader-settings';
 import { storyPageLayout } from './reader-layout';
 import {
@@ -44,6 +45,7 @@ import {
 } from '../../../packages/story-player/src/index';
 import { styles as s } from './components';
 import { StoryQuiz } from './StoryQuiz';
+import { illustrationStartMs, AUTO_PAGE_PAUSE_MS } from './narration-video-timing';
 import { Music } from './Music';
 import { colors as c } from './theme';
 import { enterStoryFullscreen } from './fullscreen';
@@ -241,6 +243,8 @@ export function AnimatedPage({
   // until the outgoing illustration has finished turning.
   const paused = playbackPaused || turning;
   const [narrationFinished, setNarrationFinished] = useState(false);
+  const [videoFinished, setVideoFinished] = useState(!page.video);
+  const videoStarted = useRef(false);
   const autoNext = useRef(onAutoNext);
   autoNext.current = onAutoNext;
   useEffect(() => {
@@ -249,15 +253,16 @@ export function AnimatedPage({
   useEffect(() => {
     if (
       !narrationFinished ||
+      !videoFinished ||
       !autoNarration ||
       paused ||
       !page.narration ||
       !onAutoNext
     )
       return;
-    const timer = setTimeout(() => autoNext.current?.(), 2000);
+    const timer = setTimeout(() => autoNext.current?.(), AUTO_PAGE_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [narrationFinished, autoNarration, paused, !!onAutoNext]);
+  }, [narrationFinished, videoFinished, autoNarration, paused, !!onAutoNext]);
   const narrationStart = useRef(Date.now());
   const finishTurn = useCallback(() => {
     narrationStart.current = Date.now();
@@ -327,7 +332,6 @@ export function AnimatedPage({
       duration: page.transition === 'none' ? 0 : page.transitionMs,
       useNativeDriver: true,
     }).start();
-    if (page.video && !paused) video.play();
     return () => {
       stopEffects();
     };
@@ -352,7 +356,6 @@ export function AnimatedPage({
           Date.now() - Math.max(pausedAt.current, narrationStart.current),
         );
         pausedAt.current = null;
-        if (page.video) video.play();
         effects.current.forEach(({ player }) => player.play());
       }
     }
@@ -377,13 +380,44 @@ export function AnimatedPage({
     return () => clearTimeout(timer);
   }, [autoNarration, paused, narration, turning, narrationFinished]);
   useEffect(() => {
+    if (!page.video || paused || videoFinished) return;
+    const syncVideo = () => {
+      if (!autoNarration || !page.narration) {
+        videoStarted.current = true;
+        video.play();
+        return;
+      }
+      const duration = video.duration * 1000;
+      if (!(duration > 0)) return;
+      const start = illustrationStartMs(
+        narration.duration > 0 ? narration.duration * 1000 : page.durationMs,
+        duration,
+      );
+      if (!videoStarted.current &&
+          (narration.playing || narrationFinished) &&
+          narration.currentTime * 1000 >= start) {
+        videoStarted.current = true;
+      }
+      if (videoStarted.current && (narration.playing || narrationFinished)) {
+        if (!video.playing) video.play();
+      } else if (video.playing) video.pause();
+    };
+    syncVideo();
+    const timer = setInterval(syncVideo, 25);
+    return () => clearInterval(timer);
+  }, [paused, autoNarration, narrationFinished, videoFinished, narration, video]);
+  useEffect(() => {
     if (!soundEffects) stopEffects();
   }, [soundEffects]);
   useEffect(() => {
     const sub = video.addListener('statusChange', (e) => {
-      if (e.status === 'error') setVideoFailed(true);
+      if (e.status === 'error') {
+        setVideoFailed(true);
+        setVideoFinished(true);
+      }
     });
-    return () => sub.remove();
+    const ended = video.addListener('playToEnd', () => setVideoFinished(true));
+    return () => { sub.remove(); ended.remove(); };
   }, [video]);
   useEffect(() => {
     if (paused) return;
@@ -415,7 +449,7 @@ export function AnimatedPage({
           false,
         );
       }
-      cue(
+      if (!page.video || videoFailed || videoStarted.current) cue(
         animationCues.current.advance(
           position,
           page.effects.filter((e) => e.animation),
@@ -563,7 +597,7 @@ export function AnimatedPage({
               numberOfLines={2}
               style={[s.small, { paddingHorizontal: 24 }]}
             >
-              {error} Tap replay if playback is blocked.
+              {error} Tap Play if playback is blocked.
             </Text>
           ) : null}
           {navigation && (
@@ -677,7 +711,7 @@ export function AnimatedPage({
             )}
             {error ? (
               <Text style={s.small}>
-                {error} Tap replay if playback is blocked.
+                {error} Tap Play if playback is blocked.
               </Text>
             ) : null}
             {page.kind === 'cover' ? (
@@ -740,7 +774,7 @@ export function AnimatedPage({
           )}
           {error ? (
             <Text style={s.small}>
-              {error} Tap replay if playback is blocked.
+              {error} Tap Play if playback is blocked.
             </Text>
           ) : null}
         </ScrollView>
@@ -899,6 +933,7 @@ export function StoryPlayer({
     return (
       <StoryDesign
         title={manifest.title}
+        isEnding={page.kind === 'end'}
         index={index}
         total={manifest.pages.length}
         paused={paused}
@@ -958,7 +993,7 @@ export function StoryPlayer({
                     language={manifest.language}
                     disabled={leaving}
                     hasQuiz={!!manifest.quiz?.length}
-                    onHome={() => leave(true)}
+                    onShare={() => { void shareApp(); }}
                     onReplay={() => {
                       navigationGeneration.current++;
                       finishPageNavigation();
@@ -1007,18 +1042,6 @@ export function StoryPlayer({
               >
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Home"
-                  disabled={leaving}
-                  onPress={() => leave(true)}
-                  style={({ pressed }) => [
-                    reader.endingButton,
-                    pressed && reader.pressed,
-                  ]}
-                >
-                  <Text style={reader.endingButtonText}>⌂ Home</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
                   accessibilityLabel="Replay story"
                   disabled={leaving}
                   onPress={() => {
@@ -1031,14 +1054,15 @@ export function StoryPlayer({
                   }}
                   style={({ pressed }) => [
                     reader.endingButton,
+                    reader.endingReplay,
                     pressed && reader.pressed,
                   ]}
                 >
-                  <Text style={reader.endingButtonText}>↻ Replay</Text>
+                  <Text style={[reader.endingButtonText, { color: '#ffffff' }]}>↻ Replay</Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Take a test"
+                  accessibilityLabel="Take a Quiz"
                   disabled={leaving || !manifest.quiz?.length}
                   onPress={() => {
                     setSettingsOpen(false);
@@ -1050,7 +1074,16 @@ export function StoryPlayer({
                     pressed && reader.pressed,
                   ]}
                 >
-                  <Text style={reader.endingButtonText}>✓ Take a test</Text>
+                  <Text style={reader.endingButtonText}>✓ Take a Quiz</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Share app"
+                  disabled={leaving}
+                  onPress={() => { void shareApp(); }}
+                  style={({ pressed }) => [reader.endingButton, reader.endingShare, pressed && reader.pressed]}
+                >
+                  <Text style={[reader.endingButtonText, { color: '#ffffff' }]}>Share</Text>
                 </Pressable>
                 {!manifest.quiz?.length && (
                   <Text style={reader.quizNotice}>
@@ -1060,24 +1093,7 @@ export function StoryPlayer({
               </View>
             ) : undefined
           }
-          replayControl={
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Replay narration and animation"
-              disabled={leaving}
-              onPress={() => {
-                setPaused(false);
-                setReplay((n) => n + 1);
-              }}
-              style={[
-                reader.replayAll,
-                compact && { width: 48, height: 48 },
-                wide && { top: 6, left: 22 },
-              ]}
-            >
-              <Icon name="replay" size={compact ? 32 : 42} />
-            </Pressable>
-          }
+          replayControl={null}
           onIllustrationAspect={setIllustrationAspect}
           navigation={
             page.kind === 'end' ? null : (
@@ -1316,6 +1332,8 @@ const reader = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  endingReplay: { backgroundColor: '#acd994', borderColor: '#7bab63', shadowColor: '#739e5d' },
+  endingShare: { backgroundColor: '#9acfeb', borderColor: '#67a8ce', shadowColor: '#609cbd' },
   endingButtonText: { color: '#654524', fontSize: 18, fontWeight: '700' },
   quizNotice: {
     color: '#654524',

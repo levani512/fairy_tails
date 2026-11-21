@@ -136,26 +136,63 @@ function LobbyContent() {
       : 0;
   };
   const popupScale = useRef(new Animated.Value(0.88)).current;
+  const popupOpacity = useRef(new Animated.Value(0)).current;
+  const popupClosing = useRef(false);
+  const reducedPopupMotion = useRef(false);
+  const closeStoryPopup = () => {
+    if (popupClosing.current || !selected) return;
+    popupClosing.current = true;
+    popupScale.stopAnimation();
+    popupOpacity.stopAnimation();
+    Animated.parallel([
+      Animated.timing(popupOpacity, {
+        toValue: 0,
+        duration: reducedPopupMotion.current ? 0 : 180,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(popupScale, {
+        toValue: reducedPopupMotion.current ? 1 : 0.97,
+        duration: reducedPopupMotion.current ? 0 : 180,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start(({ finished }) => {
+      if (finished) setSelected(null);
+    });
+  };
   useEffect(() => {
     let active = true;
+    popupClosing.current = false;
     popupScale.stopAnimation();
+    popupOpacity.stopAnimation();
     popupScale.setValue(0.88);
+    popupOpacity.setValue(0);
     if (selected) {
       void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-        if (!active) return;
-        if (reduced) popupScale.setValue(1);
+        if (!active || popupClosing.current) return;
+        reducedPopupMotion.current = reduced;
+        if (reduced) {
+          popupScale.setValue(1);
+          popupOpacity.setValue(1);
+        }
         else
-          Animated.timing(popupScale, {
+          Animated.parallel([Animated.timing(popupScale, {
             toValue: 1,
             duration: 250,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: Platform.OS !== 'web',
-          }).start();
+          }), Animated.timing(popupOpacity, {
+            toValue: 1,
+            duration: 180,
+            useNativeDriver: Platform.OS !== 'web',
+          })]).start();
       });
     }
     return () => {
       active = false;
       popupScale.stopAnimation();
+      popupOpacity.stopAnimation();
     };
   }, [selected?.id, popupScale]);
   const [development, setDevelopment] = useState(false),
@@ -552,12 +589,13 @@ function LobbyContent() {
       <Modal
         visible={!!selected}
         transparent
-        animationType="fade"
-        onRequestClose={() => setSelected(null)}
+        animationType="none"
+        onRequestClose={closeStoryPopup}
       >
-        <View
+        <Animated.View
           style={{
             flex: 1,
+            opacity: popupOpacity,
             backgroundColor: '#432B1E80',
             justifyContent: 'center',
             padding: 24,
@@ -566,7 +604,7 @@ function LobbyContent() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Dismiss story popup"
-            onPress={() => setSelected(null)}
+            onPress={closeStoryPopup}
             style={{
               position: 'absolute',
               top: 0,
@@ -644,14 +682,14 @@ function LobbyContent() {
                   <IconButton
                     label={
                       downloadStatus(selected.id) === 'downloaded'
-                        ? 'Available offline'
+                        ? 'Story downloaded — available offline'
                         : downloadStatus(selected.id) === 'downloading'
                           ? 'Downloading story'
                           : 'Download story'
                     }
                     icon={
                       downloadStatus(selected.id) === 'downloaded'
-                        ? 'check'
+                        ? 'downloaded'
                         : 'download'
                     }
                     active={downloadStatus(selected.id) === 'downloaded'}
@@ -733,7 +771,7 @@ function LobbyContent() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close story popup"
-              onPress={() => setSelected(null)}
+              onPress={closeStoryPopup}
               style={{
                 position: 'absolute',
                 top: 12,
@@ -751,7 +789,7 @@ function LobbyContent() {
               <Icon name="close" size={26} />
             </Pressable>
           </Animated.View>
-        </View>
+        </Animated.View>
       </Modal>
       <Modal
         visible={!!prompt}

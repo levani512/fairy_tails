@@ -4,6 +4,8 @@ import type { Page } from '../../../packages/shared/src';
 export type DesignOptions = {
   largeText: boolean;
   watch: boolean;
+  pageNumber?: number;
+  pageCount?: number;
   description?: string;
   previousImage?: string;
   incomingImage?: string;
@@ -12,6 +14,7 @@ export type DesignOptions = {
 };
 export type StoryDesignProps = {
   quiz?: boolean;
+  isEnding?: boolean;
   title: string;
   index: number;
   total: number;
@@ -35,17 +38,18 @@ export type EndingProps = {
   language: string;
   disabled: boolean;
   hasQuiz: boolean;
-  onHome: () => void;
+  onShare: () => void;
   onReplay: () => void;
   onQuiz: () => void;
 };
 export type QuizDesignProps = {
-  largeText?: boolean;
+  onHome: () => void;
   title: string;
   coverUrl?: string;
+  thumbnailUrl?: string;
   index: number;
   total: number;
-  question?: { question: string; answers: string[] };
+  question?: { question: string; answers: string[]; correctAnswer?: number };
   selected: number | null;
   feedback: 'correct' | 'wrong' | null;
   finished: boolean;
