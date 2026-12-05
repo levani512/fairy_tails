@@ -94,6 +94,18 @@ export async function toStory(
             );
           if (!l.text?.trim()) missing.push('narration text');
           if (!l.narration) missing.push('narration audio');
+          if (!(l.durationMs > 0) && l.narration) {
+            const audio = await payload.findByID({
+              collection: 'media', id: l.narration?.id ?? l.narration,
+              depth: 0, overrideAccess: true,
+            });
+            const reason = audio.processing === 'pending'
+              ? 'Narration audio is still processing. Wait for processing to finish, then save again.'
+              : audio.processing === 'error'
+                ? `Narration audio processing failed: ${audio.processingError || 'Open the selected audio in Media for details.'}`
+                : 'The selected narration audio has no recorded duration. Its media processing needs to be repaired.';
+            throw new Error(`Page ${i + 1}: ${reason}`);
+          }
           if (!(l.durationMs > 0)) missing.push('narration duration');
           if (!Array.isArray(l.timings) || !l.timings.length)
             missing.push('word timings');
