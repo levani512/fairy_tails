@@ -1,6 +1,7 @@
 import type { Payload } from 'payload';
 import { resolve, basename } from 'node:path';
-import { mkdir, copyFile, unlink } from 'node:fs/promises';
+import { mkdir, unlink } from 'node:fs/promises';
+import { backupOriginal } from './original-backup';
 import { spawn } from 'node:child_process';
 import ffmpeg from 'ffmpeg-static';
 async function encode(args: string[]) {
@@ -46,12 +47,7 @@ export async function processMedia(
     output = resolve(temporary, `${job.id}-processed.${video ? 'mp4' : 'wav'}`),
     posterFile = resolve(temporary, `${job.id}-poster.webp`);
   await mkdir(temporary, { recursive: true });
-  await mkdir(resolve(cmsDirectory, 'media/originals'), { recursive: true });
-  const originalFilename = `${job.id}-${basename(job.filename)}`;
-  await copyFile(
-    input,
-    resolve(cmsDirectory, 'media/originals', originalFilename),
-  );
+  const originalFilename = await backupOriginal(input, resolve(cmsDirectory, 'media'), job.id);
   try {
     const log = await encode(
       video
