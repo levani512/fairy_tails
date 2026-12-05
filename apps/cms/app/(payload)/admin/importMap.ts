@@ -3,6 +3,7 @@ import { MediaBrowse as MediaBrowse_e533f8b24aef43868d08715f892caa03 } from '../
 import { MediaDetails as MediaDetails_8b99430e7b7a1777fc105207f35c5c3c } from '../../../src/components/MediaDetails'
 import { AudioLibraryNameCell as AudioLibraryNameCell_7d5bae24e7abec2eadcaded3884b058f } from '../../../src/components/AudioLibraryDelete'
 import { AudioLibraryDeleteButton as AudioLibraryDeleteButton_7d5bae24e7abec2eadcaded3884b058f } from '../../../src/components/AudioLibraryDelete'
+import { StoryPublicationError as StoryPublicationError_69e0e4bcb911c515afbe3ade18dbbb6a } from '../../../src/components/StoryPublicationError'
 import { StoryNarration as StoryNarration_4a66e1da84c500501c49e0614a356403 } from '../../../src/components/StoryNarration'
 import { SlugField as SlugField_5f5e661a38d0f2fc9e63fb5908bbddfe } from '../../../src/components/SlugField'
 import { TagsField as TagsField_8af4a0528b110549ba445a646f8df1b0 } from '../../../src/components/TagsField'
@@ -27,6 +28,7 @@ export const importMap = {
   "/src/components/MediaDetails#MediaDetails": MediaDetails_8b99430e7b7a1777fc105207f35c5c3c,
   "/src/components/AudioLibraryDelete#AudioLibraryNameCell": AudioLibraryNameCell_7d5bae24e7abec2eadcaded3884b058f,
   "/src/components/AudioLibraryDelete#AudioLibraryDeleteButton": AudioLibraryDeleteButton_7d5bae24e7abec2eadcaded3884b058f,
+  "/src/components/StoryPublicationError#StoryPublicationError": StoryPublicationError_69e0e4bcb911c515afbe3ade18dbbb6a,
   "/src/components/StoryNarration#StoryNarration": StoryNarration_4a66e1da84c500501c49e0614a356403,
   "/src/components/SlugField#SlugField": SlugField_5f5e661a38d0f2fc9e63fb5908bbddfe,
   "/src/components/TagsField#TagsField": TagsField_8af4a0528b110549ba445a646f8df1b0,

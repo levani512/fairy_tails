@@ -2,6 +2,20 @@
 .file-field__dragAndDropText {
   display: none;
 }
+.story-publication-error {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--admin-warning-color);
+  border-radius: 6px;
+  background: var(--theme-elevation-50);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  line-height: 1.5;
+}
+.story-publication-error p { margin: 8px 0 0; }
 .page-header-name {
   display: inline-flex;
   align-items: center;

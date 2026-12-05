@@ -379,6 +379,7 @@ export const Stories: CollectionConfig = {
   },
   versions: { maxPerDoc: 30 },
   fields: [
+    { name: 'publicationError', type: 'ui', admin: { components: { Field: '/src/components/StoryPublicationError#StoryPublicationError' } } },
     { name: 'bulkNarration', type: 'ui', admin: { components: { Field: '/src/components/StoryNarration#StoryNarration' } } },
     { ...text('name', true), admin: { hidden: true } },
     row([
@@ -412,7 +413,7 @@ export const Stories: CollectionConfig = {
       },
     ]),
     row([
-      select('status', ['draft', 'published', 'archived']),
+      { ...select('status', ['draft', 'published', 'archived']), admin: { components: { Error: '/src/components/StoryPublicationError#StoryPublicationError' } } },
       {
         name: 'publishedAt',
         type: 'date',
