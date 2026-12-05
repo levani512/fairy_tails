@@ -15,6 +15,7 @@ import { publicationDate, slugFromName } from './editor-utils';
 import { altFromFilename, kindFromMime } from './media-fields';
 import { validateIllustrationFile } from './illustration-upload';
 import { normalizePageVisuals } from './page-visual';
+import { removeStoryFromHomes } from './story-delete';
 import {
   normalizePageNarration,
   pageNarrationLanguages,
@@ -674,6 +675,7 @@ export const Stories: CollectionConfig = {
     },
   ],
   hooks: {
+    beforeDelete: [removeStoryFromHomes],
     beforeValidate: [
       async ({ data, originalDoc, req }) => {
         if (data) {
