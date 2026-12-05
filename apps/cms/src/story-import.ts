@@ -2,6 +2,7 @@ import type { Endpoint, PayloadRequest } from 'payload';
 import { basename } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
+import { validAdminOrigin } from './admin-origin';
 import {
   readStoryZip,
   storyZipReferences,
@@ -40,7 +41,13 @@ export const storyImportEndpoint: Endpoint = {
         { error: 'Sign in as an administrator.' },
         { status: 401 },
       );
-    if (req.headers.get('origin') !== new URL(req.url!).origin)
+    if (
+      !validAdminOrigin(
+        req.headers.get('origin'),
+        req.url,
+        req.payload.config.serverURL,
+      )
+    )
       return Response.json({ error: 'Invalid origin.' }, { status: 403 });
     if (importing)
       return Response.json(

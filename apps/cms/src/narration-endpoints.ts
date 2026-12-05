@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve, basename } from 'node:path';
 import { privateObjectURL } from './s3';
 import { alignmentTimings } from './narration-alignment';
+import { validAdminOrigin } from './admin-origin';
 
 async function eleven(path: string, init: RequestInit = {}) {
   const key = process.env.ELEVENLABS_API_KEY;
@@ -43,8 +44,13 @@ export const narrationEndpoints: Endpoint[] = [
           { error: 'Sign in as an administrator.' },
           { status: 401 },
         );
-      const origin = req.headers.get('origin');
-      if (origin && origin !== new URL(req.url!).origin)
+      if (
+        !validAdminOrigin(
+          req.headers.get('origin'),
+          req.url,
+          req.payload.config.serverURL,
+        )
+      )
         return Response.json({ error: 'Invalid origin.' }, { status: 403 });
       const user = String(req.user.id);
       const action = req.routeParams?.action;
