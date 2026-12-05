@@ -16,6 +16,8 @@ import {
   Homes,
 } from './collections';
 import { narrationEndpoints } from './narration-endpoints';
+import { storyImportEndpoint } from './story-import';
+import { storyExportEndpoint } from './story-export';
 import { ParentAccounts, ParentSessions, ChildProfiles, QuizAttempts } from './parent-collections';
 const secret = process.env.PAYLOAD_SECRET;
 if (!secret || secret.length < 32)
@@ -48,7 +50,7 @@ export default buildConfig({
     Stories,
     Homes,
   ],
-  endpoints: narrationEndpoints,
+  endpoints: [...narrationEndpoints, storyImportEndpoint, storyExportEndpoint],
   localization: {
     locales: ['en', 'es', 'ka'],
     defaultLocale: 'en',

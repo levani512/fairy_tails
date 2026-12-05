@@ -2,7 +2,7 @@ export const ILLUSTRATION_WIDTH = 2752;
 export const ILLUSTRATION_HEIGHT = 1536;
 export const ILLUSTRATION_ASPECT = ILLUSTRATION_WIDTH / ILLUSTRATION_HEIGHT;
 export function illustrationSizeError(width: number, height: number) {
-  return width === ILLUSTRATION_WIDTH && height === ILLUSTRATION_HEIGHT
+  return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
     ? undefined
-    : `Story illustrations must be exactly 2752 × 1536 pixels. This file is ${width} × ${height}.`;
+    : 'Could not read illustration dimensions. Try another file.';
 }

@@ -338,6 +338,9 @@ export interface Story {
   slug: string;
   defaultLanguage: 'en' | 'es' | 'ka';
   description?: string | null;
+  /**
+   * Optional when Cover Page has an image: that illustration is used automatically. For a video Cover Page, select a cover image here.
+   */
   defaultCover?: (number | null) | Media;
   /**
    * Image for story cards. If empty, the cover is used.

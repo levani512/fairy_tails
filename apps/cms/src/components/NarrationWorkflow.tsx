@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useField, useFormFields } from '@payloadcms/ui';
 import type { TextFieldClientComponent, UIFieldClientComponent } from 'payload';
 
-async function request(action: string, input: object = {}) {
+export async function request(action: string, input: object = {}, signal?: AbortSignal) {
   const response = await fetch(`/api/narration/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
+    signal,
   });
   if (!response.ok) {
     const data = await response.json();
@@ -17,7 +18,7 @@ async function request(action: string, input: object = {}) {
 }
 const idOf = (value: any) => String(value?.id ?? value ?? '');
 let voiceRequest: Promise<any> | undefined;
-function loadVoices() {
+export function loadVoices() {
   return (voiceRequest ??= request('voices')
     .then((r) => r.json())
     .catch((error) => {

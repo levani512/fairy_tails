@@ -369,11 +369,16 @@ export const Stories: CollectionConfig = {
   slug: 'stories',
   access: protectedAccess,
   admin: {
+    components: {
+      beforeListTable: ['/src/components/StoryZipImport#StoryZipImport'],
+      edit: { beforeDocumentControls: ['/src/components/StoryZipExport#StoryZipExport'] },
+    },
     useAsTitle: 'title',
     defaultColumns: ['title', 'status', 'updatedAt'],
   },
   versions: { maxPerDoc: 30 },
   fields: [
+    { name: 'bulkNarration', type: 'ui', admin: { components: { Field: '/src/components/StoryNarration#StoryNarration' } } },
     { ...text('name', true), admin: { hidden: true } },
     row([
       { ...text('title'), label: 'Default Title' },
@@ -391,7 +396,11 @@ export const Stories: CollectionConfig = {
     ]),
     { name: 'description', label: 'Default Description', type: 'textarea' },
     row([
-      { ...media('defaultCover'), label: 'Default Cover' },
+      {
+        ...media('defaultCover'),
+        label: 'Default Cover',
+        admin: { description: 'Optional when Cover Page has an image: that illustration is used automatically. For a video Cover Page, select a cover image here.' },
+      },
       {
         ...media('defaultThumbnail'),
         label: 'Default Thumbnail',

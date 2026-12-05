@@ -15,7 +15,7 @@ For iPhone/iPad testing on the same local network, see [Wi-Fi testing](docs/WIFI
 
 ## Local setup (PowerShell, repository root)
 
-**This workspace is already seeded.** To resume it, run `node scripts/local-db.mjs`, `pnpm dev:cms` and `pnpm dev:web` in three terminals. The steps below are for a fresh installation. Do not apply initial migrations again to the existing development schema.
+**This workspace is already seeded.** To resume it, run **`pnpm dev`** (or `node scripts/start-local.mjs`). This starts the local database, backend, frontend, and audio/video processor together. It reuses an already-running database on port 55432, waits for the backend to initialize, and stops the stack if a service fails so processing cannot silently disappear. Stop existing manually started backend/frontend/worker processes before using this command; do not run a separate media worker alongside it. Ctrl+C stops the services started by this command. The steps below are for a fresh installation. Do not apply initial migrations again to the existing development schema.
 
 ```powershell
 pnpm install
@@ -43,6 +43,12 @@ pnpm dev:web
 ```
 
 Open **http://localhost:8081**. The client talks to the CMS at port 3000. Use `pnpm --filter @fairytails/media start` in another terminal for pending local audio/video processing. Only one worker should run against the local queue. Stop each development process with Ctrl+C.
+
+### Importing a story ZIP
+
+Open **Admin → Stories → Upload story ZIP**. The panel links to the [ZIP creation guide](apps/cms/public/story-zip-guide.md) and a downloadable [story.json template](apps/cms/public/story-template.json). Check the ZIP, review its summary, then import it as a new draft. Media processing runs in the background; review narration timings before publishing. Existing stories are never overwritten.
+
+The local integration check runs with `node --import tsx src/story-import-smoke.ts` from `apps/cms` while the backend is running. It creates and removes its own temporary administrator, draft and media.
 
 ### Docker alternative
 

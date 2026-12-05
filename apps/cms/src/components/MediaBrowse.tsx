@@ -194,7 +194,7 @@ export const MediaBrowse: UploadFieldClientComponent = ({ path, readOnly }) => {
       )}
       {isIllustration && !value && (
         <p className="field-description">
-          Image or video: exactly 2752 × 1536 pixels.
+          Image or video. Any dimensions or aspect ratio.
         </p>
       )}
       {error && <p role="alert">{error}</p>}

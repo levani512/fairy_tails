@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
+    "dev": "node scripts/start-local.mjs",
     "dev:cms": "pnpm --filter @fairytails/cms dev",
     "dev:web": "pnpm --filter @fairytails/client web",
     "dev:lan": "node scripts/serve-lan.mjs",

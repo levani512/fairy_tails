@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "title": "My New Story",
+  "slug": "my-new-story",
+  "description": "A short description of this story.",
+  "language": "en",
+  "minAge": 2,
+  "maxAge": 6,
+  "access": "free",
+  "thumbnail": "thumbnail.jpg",
+  "categories": ["Day Stories"],
+  "tags": ["Adventure"],
+  "characters": [],
+  "coverPage": { "illustration": "cover.png" },
+  "pages": [
+    {
+      "name": "page_1",
+      "illustration": "pages/page_01.png",
+      "narration": {
+        "text": "Once upon a time, an adventure began.",
+        "audio": "narration/en/page_01.mp3",
+        "delayMs": 0
+      }
+    },
+    {
+      "name": "page_2",
+      "illustration": "pages/page_02.mp4",
+      "narration": {
+        "text": "Our friends found their way home.",
+        "audio": "narration/en/page_02.mp3",
+        "delayMs": 0
+      }
+    }
+  ],
+  "endPage": { "illustration": "ending.png" },
+  "quiz": [
+    {
+      "question": "Where did the friends go?",
+      "answers": [
+        { "text": "Home", "correct": true },
+        { "text": "To the moon", "correct": false }
+      ]
+    },
+    { "question": "What was your favorite part?", "answers": [] }
+  ]
+}

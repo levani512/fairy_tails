@@ -45,6 +45,23 @@ const doc = {
   ],
 };
 describe('story bookends', () => {
+  it('uses the Cover Page image throughout delivery when Default Cover is empty', async () => {
+    const story = await toStory({ ...doc, defaultCover: null, coverPage: { illustration: image } }, {} as any, true);
+    const translation = story.translations.en!;
+    expect(translation.cover.id).toBe(image.id);
+    expect(translation.thumbnail.id).toBe(image.id);
+    expect(translation.manifest.cover.id).toBe(image.id);
+  });
+
+  it('preserves an explicitly selected Default Cover', async () => {
+    const story = await toStory({ ...doc, coverPage: { illustration: { ...image, id: 'page-cover' } } }, {} as any, true);
+    expect(story.translations.en!.cover.id).toBe(image.id);
+  });
+
+  it('explains when a video Cover Page still needs a cover image', async () => {
+    await expect(toStory({ ...doc, defaultCover: null, coverPage: { illustration: { ...image, mimeType: 'video/mp4' } } }, {} as any, true)).rejects.toThrow('Add a Default Cover image');
+  });
+
   it('delivers quiz choices and the correct answer, and rejects invalid quiz content', async () => {
     const question = {
       question: 'Who says hello?',

@@ -2195,6 +2195,8 @@
 @media (max-height: 520px) and (orientation: landscape) {
   .ft-story-reader:not(.ft-watch-reader) {
     --ft-phone-navigation-space: 72px;
+    --ft-phone-exit-top: 12px;
+    --ft-phone-exit-size: 40px;
     --ft-phone-art-width: calc((100dvh - 64px - 2 * var(--iphone_space)) * 2752 / 1536);
     --ft-phone-panel-left: calc(2 * var(--iphone_space) + max(0px, var(--ft-notch-left, 0px) - 16px) + var(--ft-phone-art-width));
     display: flex;
@@ -2213,6 +2215,10 @@
     min-height: 0;
     height: auto;
     grid-template-rows: minmax(0, 1fr);
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-illustration-card {
+    /* The layout starts at 64px; center artwork below the Exit button instead. */
+    top: calc((var(--ft-phone-exit-top) + var(--ft-phone-exit-size) - 64px) / 2);
   }
   .ft-story-reader:not(.ft-watch-reader) .ft-settings-panel {
     top: calc(100% + 10px);
@@ -2277,7 +2283,9 @@
   }
   .ft-story-reader:not(.ft-watch-reader) .ft-close-button {
     position: fixed;
-    top: 12px;
+    top: var(--ft-phone-exit-top);
+    width: var(--ft-phone-exit-size);
+    height: var(--ft-phone-exit-size);
     left: calc(var(--iphone_space) + max(0px, var(--ft-notch-left, 0px) - 16px));
     right: auto;
   }

@@ -69,7 +69,14 @@ export async function toStory(
     try {
       if (!t.title?.trim() || !t.description?.trim())
         throw new Error('Add a title and description.');
-      const storyCover = await resolve(t.cover ?? doc.defaultCover);
+      const explicitCover = t.cover ?? doc.defaultCover;
+      const storyCover = await resolve(explicitCover ?? doc.coverPage?.illustration);
+      if (!storyCover)
+        throw new Error('Add a Default Cover or a Cover Page illustration.');
+      if (!storyCover.mime.startsWith('image/'))
+        throw new Error('Add a Default Cover image when the Cover Page illustration is a video.');
+      if (!storyCover.ready)
+        throw new Error('The cover image is still processing. Wait a moment and save again.');
       const pages = await Promise.all(
         (doc.pages ?? []).map(async (p: any, i: number) => {
           const l = pageNarrationLanguages(p, doc.defaultLanguage).find(
@@ -173,8 +180,7 @@ export async function toStory(
           : undefined,
         access: story.access,
       });
-      const cover = await resolve(t.cover ?? doc.defaultCover);
-      if (!cover?.ready) continue;
+      const cover = storyCover;
       const thumbnail =
         (await resolve(t.thumbnail ?? doc.defaultThumbnail)) ?? cover;
       if (!thumbnail.ready || !thumbnail.mime.startsWith('image/'))
