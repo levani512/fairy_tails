@@ -748,11 +748,15 @@ export const Stories: CollectionConfig = {
         ])
           data[key] = merged[key];
         const invalid = (path: string, message: string): never => {
-          throw new ValidationError({
+          const error = new ValidationError({
             collection: 'stories',
             errors: [{ path, message }],
             req,
           });
+          // Payload displays the top-level message in the save toast separately
+          // from the field error. Keep the actionable reason in both places.
+          error.message = message;
+          throw error;
         };
         if (merged.minAge > merged.maxAge)
           invalid('minAge', 'Minimum age must not exceed maximum age');
