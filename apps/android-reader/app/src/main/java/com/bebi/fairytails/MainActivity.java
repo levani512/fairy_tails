@@ -14,9 +14,9 @@ import java.io.*;
 import java.net.URLConnection;
 import java.util.Collections;
 
-/** Runs the bundled web UI at its production origin; story data remains online. */
+/** Runs the bundled web UI at the configured frontend origin; story data remains online. */
 public class MainActivity extends Activity {
-    private static final String HOST = "fairy-tails-1.onrender.com";
+    private static final String HOST = BuildConfig.FRONTEND_HOST;
     private WebView web;
     private OrientationEventListener rotationListener;
     private boolean inPlayer;

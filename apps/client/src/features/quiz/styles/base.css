@@ -1,0 +1,227 @@
+/* Quiz-only visual design adapted from the supplied Fairy Tale Story Player. */
+.ft-quiz-reader > .ft-topbar {
+  display: none;
+}
+.ft-reader-shell.ft-quiz-reader {
+  display: block;
+  height: 100%;
+}
+.fq-layout {
+  display: grid;
+  gap: clamp(14px, 2.1vw, 26px);
+  padding: clamp(14px, 2.2vw, 26px);
+}
+.fq-sidebar {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border: 1px solid var(--ft-panel-border);
+  border-radius: 42px;
+  background: var(--ft-panel);
+  box-shadow: 0 12px 30px rgb(107 91 35 / 10%);
+}
+.fq-navigation { display: contents; }
+.fq-layout {
+  position: relative;
+  height: 100%;
+  grid-template-columns: minmax(0, 1.6fr) minmax(225px, 0.62fr);
+  padding-right: max(
+    clamp(14px, 2.2vw, 26px),
+    calc(env(safe-area-inset-right) + 12px)
+  );
+  padding-left: max(52px, calc(env(safe-area-inset-left) + 14px));
+  background: var(--ft-quiz-paper);
+}
+
+.fq-area {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #e6ded0;
+  border-radius: 42px;
+  background: #fffaf2;
+  box-shadow: 0 16px 40px rgb(76 70 55 / 10%);
+}
+
+.fq-area::before {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(115deg, rgb(255 251 244 / 96%), rgb(255 251 244 / 88%)),
+    var(--fq-cover, none) center / cover;
+  content: '';
+  filter: saturate(0.75);
+}
+
+.fq-panel-close {
+  position: absolute;
+  z-index: 5;
+  top: 18px;
+  left: 18px;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  margin-top: -5px;
+  margin-left: -5px;
+  place-items: center;
+  border: 1px solid rgb(130 102 77 / 18%);
+  border-radius: 14px;
+  color: #9f5545;
+  background: rgb(255 253 248 / 94%);
+  box-shadow: 0 4px 12px rgb(76 60 45 / 12%);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.fq-panel-close:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgb(76 60 45 / 16%);
+}
+
+.fq-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: min(78%, 600px);
+  min-height: 0;
+  flex: 1;
+  margin-inline: auto;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(20px, 4vh, 36px) 0;
+  overflow-wrap: anywhere;
+}
+
+.fq-kicker {
+  color: #b1523d;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.fq-content h1 {
+  margin: 0 0 clamp(28px, 4.2vh, 40px);
+  color: #554333;
+  font-family: var(--ft-story-font);
+  font-size: clamp(24px, 2.8vw, 35px);
+  line-height: 1.15;
+  text-align: left;
+  text-wrap: balance;
+}
+
+.fq-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.fq-answers button {
+  display: flex;
+  min-height: 66px;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 20px;
+  border: 2px solid #e4ddd1;
+  border-radius: 20px;
+  color: #554b40;
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 4px 0 #e7dfd2;
+  font-size: clamp(16px, 1.55vw, 19px);
+  text-align: left;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    transform 150ms ease;
+}
+
+.fq-answers button:hover {
+  transform: translateY(-2px);
+  border-color: #e7b369;
+}
+
+.fq-answers button.selected {
+  border-color: #df8b3a;
+  color: #914929;
+  background: #fff0d7;
+  box-shadow: 0 4px 0 #e6bd80;
+}
+
+.fq-answers button.correct {
+  border-color: #7fbd7d;
+  color: #386d43;
+  background: #dff2dc;
+  box-shadow: 0 4px 0 #aed3a9;
+}
+
+.fq-answers button.wrong {
+  border-color: #dc8d89;
+  color: #8a3f3d;
+  background: #f8dedd;
+  box-shadow: 0 4px 0 #dfb0ae;
+}
+
+.fq-answers button:disabled {
+  cursor: default;
+}
+
+.fq-answers .fq-answer-letter {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 11px;
+  color: #a25239;
+  background: #f6eadb;
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.fq-answers .fq-answer-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.fq-answers .fq-answer-result {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  color: white;
+  background: #6fac73;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.fq-answers button.wrong .fq-answer-result {
+  background: #d46d67;
+}
+
+.fq-content h1:focus,
+.fq-result .fq-kicker:focus {
+  outline: none;
+}
+.fq-discussion {
+  display: block;
+  font: 700 0.64em/1.3 system-ui, sans-serif;
+  margin-bottom: 0.65em;
+  color: #347248;
+}
+.fq-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.fq-answers button:focus-visible {
+  outline: 3px solid #19747c;
+  outline-offset: -3px;
+}

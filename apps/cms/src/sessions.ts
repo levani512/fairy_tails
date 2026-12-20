@@ -100,6 +100,9 @@ export function assetTicket(
   language: AccessContext['language'],
   cover = false,
 ) {
+  // Re-entering the lobby should reuse the browser's private image cache.
+  // Each minute gets a stable URL, still bound to its exact context and hash.
+  const now = Date.now();
   return sign({
     ...context,
     story,
@@ -109,7 +112,7 @@ export function assetTicket(
     cover,
     kind: 'media',
     development: process.env.NODE_ENV !== 'production',
-    expires: Date.now() + 10 * 60 * 1000,
+    expires: (cover ? now - (now % 60_000) : now) + 10 * 60 * 1000,
   });
 }
 export function verifyAssetTicket(

@@ -2,13 +2,42 @@ import React, { useEffect, useRef } from 'react';
 import type { QuizDesignProps } from './StoryDesign.types';
 import { Icon } from './StoryDesignIcons';
 import { quizResultMessage } from './quiz-result';
+import { answerIndexForKey, quizFeedback } from './features/quiz/navigation';
 import './QuizDesign.css';
 
 export function QuizDesign(p: QuizDesignProps) {
-  const area = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const openEnded = !!p.question && !p.question.answers.length;
+
   useEffect(() => {
-    area.current?.scrollTo({ top: 0 });
-  }, [p.index]);
+    const node = heading.current;
+    node?.parentElement?.scrollTo({ top: 0 });
+    node?.focus({ preventScroll: true });
+  }, [p.index, p.finished]);
+  const navigate = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    current: number,
+  ) => {
+    if (
+      !p.question ||
+      p.feedback ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return;
+    const index = answerIndexForKey(
+      event.key,
+      current,
+      p.question.answers.length,
+    );
+    if (index === undefined) return;
+    event.preventDefault();
+    p.onSelect(index);
+    event.currentTarget.parentElement
+      ?.querySelectorAll('button')
+      [index]?.focus();
+  };
   const dots = (mobile = false) => (
     <div
       className={`fq-dots ${mobile ? 'fq-dots-mobile' : ''}`}
@@ -48,7 +77,9 @@ export function QuizDesign(p: QuizDesignProps) {
         )}
         {p.finished ? (
           <div className="fq-result" aria-live="polite">
-            <span className="fq-kicker">Quiz Complete</span>
+            <h2 ref={heading} tabIndex={-1} className="fq-kicker">
+              Quiz Complete
+            </h2>
             <h1>{quizResultMessage(p.score, p.scoredCount)}</h1>
             <p className="fq-result-score">
               {p.scoredCount ? (
@@ -57,7 +88,9 @@ export function QuizDesign(p: QuizDesignProps) {
                   <strong>
                     {p.score} out of {p.scoredCount}
                   </strong>{' '}
-                  correct.
+                  {p.scoredCount < p.total
+                    ? 'scored questions correct.'
+                    : 'correct.'}
                 </>
               ) : (
                 'You reached the end of the quiz.'
@@ -67,14 +100,18 @@ export function QuizDesign(p: QuizDesignProps) {
           </div>
         ) : (
           <div
-            ref={area}
             className={`fq-content ${!p.question?.answers.length ? 'fq-open-question' : ''}`}
           >
-            <h1>{p.question?.question}</h1>
+            <h1 ref={heading} tabIndex={-1} id="quiz-question">
+              {openEnded && (
+                <span className="fq-discussion">Talk about it</span>
+              )}
+              {p.question?.question}
+            </h1>
             <div
               className="fq-answers"
               role="radiogroup"
-              aria-label="Answer choices"
+              aria-labelledby="quiz-question"
             >
               {p.question?.answers.map((answer, i) => {
                 const correct = !!p.feedback && i === p.question?.correctAnswer;
@@ -82,6 +119,8 @@ export function QuizDesign(p: QuizDesignProps) {
                 return (
                   <button
                     key={i}
+                    tabIndex={i === (p.selected ?? 0) ? 0 : -1}
+                    onKeyDown={(event) => navigate(event, i)}
                     role="radio"
                     aria-checked={p.selected === i}
                     disabled={!!p.feedback}
@@ -103,28 +142,37 @@ export function QuizDesign(p: QuizDesignProps) {
             </div>
           </div>
         )}
+        <span role="status" aria-atomic="true" className="fq-announcement">
+          {quizFeedback(p.feedback, p.question)}
+        </span>
         {dots(true)}
       </section>
       <aside className="fq-sidebar">
         <h2 className="fq-story-title">{p.title}</h2>
         {(p.thumbnailUrl || p.coverUrl) && (
           <div className="fq-cover">
-            <img src={p.thumbnailUrl || p.coverUrl} alt={`${p.title} thumbnail`}
+            <img
+              src={p.thumbnailUrl || p.coverUrl}
+              alt={`${p.title} thumbnail`}
               onError={(event) => {
-                if (p.coverUrl && event.currentTarget.getAttribute('src') !== p.coverUrl)
+                if (
+                  p.coverUrl &&
+                  event.currentTarget.getAttribute('src') !== p.coverUrl
+                )
                   event.currentTarget.src = p.coverUrl;
-              }} />
+              }}
+            />
           </div>
         )}
         <div className="fq-navigation">
-        {dots()}
-        <button
-          className="fq-next"
-          onClick={p.finished ? p.onHome : p.onNext}
-          disabled={!p.finished && p.nextDisabled}
-        >
-          {p.finished ? 'Done' : 'Next Question'}
-        </button>
+          {dots()}
+          <button
+            className="fq-next"
+            onClick={p.finished ? p.onHome : p.onNext}
+            disabled={!p.finished && p.nextDisabled}
+          >
+            {p.finished ? 'Done' : p.nextLabel}
+          </button>
         </div>
       </aside>
     </div>

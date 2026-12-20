@@ -1,0 +1,39 @@
+/* Phone portrait reading places the title between Settings and Play. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-utility-controls {
+    display: contents;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-close-button,
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-settings-wrap,
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-play-button {
+    position: absolute;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-close-button {
+    left: var(--ft-header-gap);
+    right: auto;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-settings-wrap {
+    left: calc(var(--ft-story-logo-size) + 2 * var(--ft-header-gap));
+    right: auto;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-play-button {
+    left: auto;
+    right: var(--ft-header-gap);
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-story-brand {
+    left: calc(2 * var(--ft-story-logo-size) + 3 * var(--ft-header-gap));
+    right: calc(var(--ft-story-logo-size) + 2 * var(--ft-header-gap));
+    width: auto;
+    justify-content: center;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-story-header-title {
+    text-align: center;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar .ft-settings-panel {
+    left: 0;
+    right: auto;
+  }
+}

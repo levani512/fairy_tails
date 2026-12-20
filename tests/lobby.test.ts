@@ -3,7 +3,12 @@ import {
   matchesLobby,
   childAgeGroup,
   interestScore,
+  rankedStories,
+  continueReading,
+  quizAvailable,
 } from '../apps/client/src/lobby';
+import { bookmark, type Guest } from '../packages/shared/src/guest';
+import { manifest } from './fixtures';
 import type { Preview } from '../packages/shared/src';
 const story = {
   minAge: 2,
@@ -12,7 +17,70 @@ const story = {
   categories: ['night', 'series'],
   characters: ['pig', 'wolf'],
 } as Preview;
+describe('story actions', () => {
+  it('resumes the most recent unfinished story for this language regardless of catalog order', () => {
+    const a = { ...story, id: 'a' },
+      b = { ...story, id: 'b' };
+    let reader: Guest = {
+      id: 'guest',
+      favorites: [],
+      completed: [],
+      progress: {},
+    };
+    reader = bookmark(reader, 'b', 'en', 3, false);
+    reader = bookmark(reader, 'a', 'en', 2, false);
+    reader = bookmark(reader, 'b', 'es', 1, false);
+    expect(continueReading([a, b], reader, 'en')).toBe(a);
+    expect(continueReading([b, a], reader, 'en')).toBe(a);
+    expect(continueReading([a, b], reader, 'es')).toBe(b);
+    expect(continueReading([b], reader, 'en')).toBe(b);
+    expect(continueReading([a, b], reader, 'ka')).toBeUndefined();
+    reader = bookmark(reader, 'a', 'en', 5, true);
+    expect(continueReading([a, b], reader, 'en')).toBe(b);
+    reader = bookmark(reader, 'a', 'en', 0, false);
+    expect(continueReading([a, b], reader, 'en')).toBe(a);
+    expect(reader.completed).toEqual(['a']);
+  });
+  it('uses the saved revision first and checks legacy previews for open questions', async () => {
+    const quiz = [{ question: 'What happened next?', answers: [] }];
+    const legacy = async () => ({ quiz });
+    const unavailable = async () => {
+      throw new Error('No network expected');
+    };
+    expect(await quizAvailable(story, undefined, legacy)).toBe(true);
+    expect(await quizAvailable(story, undefined, async () => ({}))).toBe(false);
+    expect(
+      await quizAvailable({ ...story, hasQuiz: false }, undefined, unavailable),
+    ).toBe(false);
+    expect(
+      await quizAvailable({ ...story, hasQuiz: true }, manifest, unavailable),
+    ).toBe(false);
+    expect(
+      await quizAvailable(
+        { ...story, hasQuiz: false },
+        { ...manifest, quiz },
+        unavailable,
+      ),
+    ).toBe(true);
+  });
+});
 describe('lobby filters', () => {
+  it('ranks a combined catalog without mutating it or shuffling tied stories', () => {
+    const items = ['a', 'b', 'c'].map((id) => ({
+      ...story,
+      id,
+      tags: id === 'c' ? ['animals'] : [],
+    }));
+    const ranked = rankedStories(
+      items,
+      ['Animals'],
+      [{ id: 'animals', active: true, order: 0, labels: { en: 'Animals' } }],
+      [],
+      [],
+    );
+    expect(ranked.map((s) => s.id)).toEqual(['c', 'a', 'b']);
+    expect(items.map((s) => s.id)).toEqual(['a', 'b', 'c']);
+  });
   it('selects the child age band and matches normalized interests against story taxonomy', () => {
     expect([1, 2, 4, 6, 9, 17].map(childAgeGroup)).toEqual([
       '1',

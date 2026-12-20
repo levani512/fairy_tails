@@ -11,6 +11,7 @@ const rootRequire = createRequire(resolve(root, 'package.json'));
 const cmsRequire = createRequire(resolve(cms, 'package.json'));
 const clientRequire = createRequire(resolve(client, 'package.json'));
 const children = new Set();
+let database;
 let stopping = false;
 
 function listening(port) {
@@ -28,6 +29,12 @@ function stop(code = 0) {
   stopping = true;
   process.exitCode = code;
   for (const child of children) {
+    // The database has its own shutdown handler. Let PostgreSQL checkpoint
+    // and release its port instead of terminating its process tree.
+    if (child === database) {
+      if (child.connected) child.disconnect();
+      continue;
+    }
     if (process.platform === 'win32') {
       // Stop Next/Expo child processes as well as their launchers.
       spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
@@ -43,8 +50,10 @@ function launch(name, args, cwd) {
   console.log(`Starting ${name}...`);
   const child = spawn(process.execPath, args, {
     cwd, env: { ...process.env, NODE_ENV: 'development' },
-    stdio: 'inherit', windowsHide: true,
+    stdio: name === 'database' ? ['inherit', 'inherit', 'inherit', 'ipc'] : 'inherit',
+    windowsHide: true,
   });
+  if (name === 'database') database = child;
   children.add(child);
   child.once('error', (error) => {
     children.delete(child);

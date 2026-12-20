@@ -57,6 +57,7 @@ export type QuizDesignProps = {
   scoredCount: number;
   notice: string;
   nextDisabled: boolean;
+  nextLabel: string;
   onSelect: (index: number) => void;
   onNext: () => void;
   onRetry: () => void;

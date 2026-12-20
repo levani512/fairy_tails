@@ -9,14 +9,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const handler = narrationEndpoints[0].handler;
+const serverURL = 'http://localhost:3000';
 function req(action: string, body: any = {}) {
   return {
     user: { id: 1 },
-    headers: new Headers(),
-    url: 'http://localhost:3000/api/narration/' + action,
+    headers: new Headers({ origin: serverURL }),
+    url: serverURL + '/api/narration/' + action,
     routeParams: { action },
     json: async () => body,
     payload: {
+      config: { serverURL },
       findByID: vi.fn(async () => ({
         id: 7,
         mimeType: 'audio/mpeg',
@@ -67,6 +69,10 @@ it('requires an admin and rejects cross-origin calls', async () => {
       })
     ).status,
   ).toBe(403);
+});
+it('rejects authenticated requests without an origin', async () => {
+  const response = await handler({ ...req('voices'), headers: new Headers() });
+  expect(response.status).toBe(403);
 });
 it('reports missing configuration without exposing a key', async () => {
   vi.stubEnv('ELEVENLABS_API_KEY', '');

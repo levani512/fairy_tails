@@ -1,0 +1,17 @@
+/* Ending actions retain their colors in every reader layout. */
+.ft-finish-actions .ft-ending-replay {
+  color: #ffffff;
+  background: #347248;
+  border-color: #285e39;
+  box-shadow: 0 4px 0 #214c30;
+}
+.ft-finish-actions .ft-ending-share {
+  color: #ffffff;
+  background: #216f9c;
+  border-color: #175981;
+  box-shadow: 0 4px 0 #164c6b;
+}
+.ft-finish-actions .ft-ending-replay:hover { box-shadow: 0 6px 0 #214c30; }
+.ft-finish-actions .ft-ending-share:hover { box-shadow: 0 6px 0 #164c6b; }
+.ft-finish-actions .ft-ending-replay:active { box-shadow: 0 1px 0 #214c30; }
+.ft-finish-actions .ft-ending-share:active { box-shadow: 0 1px 0 #164c6b; }

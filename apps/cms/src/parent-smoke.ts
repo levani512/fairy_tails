@@ -63,7 +63,29 @@ try {
     (await call('child', tokens[0], { ...child, age: -1 })).status,
     400,
   );
-  assert.equal((await call('child', tokens[0], child)).status, 200);
+  const created = await call('child', tokens[0], child);
+  assert.equal(created.status, 200);
+  const { profile: base } = await created.json();
+  assert.equal(base.revision, 1);
+  assert.equal(
+    (await call('child', tokens[1], { ...child, owner: String(ids[0]) }))
+      .status,
+    409,
+  );
+  const edits = await Promise.all([
+    call('child', tokens[0], { ...base, base, favorites: ['a'] }),
+    call('child', tokens[0], {
+      ...base,
+      base,
+      readingProgress: { 'book:en': 3 },
+      inProgress: ['book:en'],
+    }),
+  ]);
+  assert.deepEqual(
+    edits.map((e) => e.status),
+    [200, 200],
+  );
+
   assert.equal(
     (await (await call('family', tokens[1])).json()).children.length,
     0,
@@ -85,6 +107,9 @@ try {
   assert.equal((await call('attempt', tokens[0], attempt)).status, 200);
   const family = await (await call('family', tokens[0])).json();
   assert.equal(family.children[0].name, child.name);
+  assert.equal(family.children[0].revision, 3);
+  assert.deepEqual(family.children[0].favorites, ['a']);
+  assert.equal(family.children[0].readingProgress['book:en'], 3);
   assert.equal(family.attempts.length, 1);
   assert.equal((await call('logout', tokens[0], {})).status, 200);
   assert.equal((await call('family', tokens[0])).status, 401);

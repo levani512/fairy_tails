@@ -1,0 +1,56 @@
+/* Tablet landscape scales the complete question-and-answer block together. */
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .fq-result .fq-result-score { font-size: 34px; }
+  .fq-result .fq-result-score strong { font-size: 42px; }
+  .fq-result .fq-progress-note { font-size: 24px; }
+  .fq-panel-close {
+    width: 54.6px;
+    height: 54.6px;
+    border-radius: 18.2px;
+  }
+  .fq-panel-close svg { width: 28.6px; height: 28.6px; }
+  .fq-sidebar { overflow: visible; }
+  .fq-cover { flex-shrink: 0; }
+  .fq-navigation {
+    display: flex;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    margin-top: calc(-1 * clamp(15px, 2.5vh, 24px));
+    margin-bottom: calc(-1 * (clamp(20px, 3.5vh, 34px) + clamp(14px, 2.2vw, 26px) + 1px));
+  }
+  .fq-navigation .fq-dots,
+  .fq-navigation .fq-next { margin-block: 0; }
+  [data-reader-safe-area='true'][data-illustration-safe='true']:has(.ft-quiz-reader) {
+    --ft-reader-header-background: var(--ft-quiz-paper);
+    background-color: var(--ft-quiz-paper);
+  }
+  .fq-content h1 { font-size: clamp(29px, 3.4vw, 42px); }
+  .fq-answers button { font-size: clamp(19px, 1.88vw, 23px); }
+
+}
+
+/* Use real dimensions instead of scaling the scrollable container past
+   the panel edges. Keep the same 80% block and proportional tablet type. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .fq-content {
+    --answer-gap: clamp(18px, 4.15dvh, 34px);
+    width: 80%;
+    padding: 20px 0;
+    justify-content: safe center;
+  }
+  .fq-content:not(.fq-open-question) h1 { margin-bottom: calc(2 * var(--answer-gap)); }
+  .fq-answers { gap: var(--answer-gap); margin-block: 0; }
+  .fq-answers button {
+    width: 100%;
+    gap: 14px;
+    min-height: clamp(60px, 9.75dvh, 80px);
+    padding: clamp(8px, 1.9dvh, 16px) 24px;
+    border-radius: 24px;
+  }
+  .fq-answers .fq-answer-letter { width: 41px; height: 41px; font-size: 17px; }
+}

@@ -9,11 +9,12 @@ export default function DevicePreview() {
   const [device, setDevice] = useState<PreviewDevice>('iphone');
   const [landscape, setLandscape] = useState(false);
   const [cutout, setCutout] = useState<PreviewCutout>('notch');
+  const [side, setSide] = useState<'left' | 'right'>('left');
   const [guides, setGuides] = useState(false);
   const [space, setSpace] = useState({ width: 1000, height: 800 });
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
-  const config = devicePreviewConfig(device, landscape, cutout);
+  const config = devicePreviewConfig(device, landscape, cutout, side);
   const outerWidth = config.width + config.bezel * 2;
   const outerHeight = config.height + config.bezel * 2;
   const scale = Math.min(
@@ -35,10 +36,10 @@ export default function DevicePreview() {
   const applyInsets = useCallback(() => {
     const root = frame.current?.contentDocument?.documentElement;
     if (!root) return;
-    const { insets } = devicePreviewConfig(device, landscape, cutout);
+    const { insets } = devicePreviewConfig(device, landscape, cutout, side);
     for (const [side, value] of Object.entries(insets))
       root.style.setProperty(`--ft-preview-safe-${side}`, `${value}px`);
-  }, [device, landscape, cutout]);
+  }, [device, landscape, cutout, side]);
   useEffect(applyInsets, [applyInsets]);
   return (
     <main className="dp-page">
@@ -68,6 +69,15 @@ export default function DevicePreview() {
               <option value="island">Dynamic Island</option>
             </select>
           </label>
+        )}
+        {device === 'iphone' && landscape && (
+          <button
+            type="button"
+            onClick={() => setSide(side === 'left' ? 'right' : 'left')}
+            aria-label="Switch cutout side"
+          >
+            Cutout on {side}
+          </button>
         )}
         <button
           onClick={() => setLandscape((value) => !value)}
@@ -128,6 +138,7 @@ export default function DevicePreview() {
               {device === 'iphone' && (
                 <div
                   aria-hidden="true"
+                  data-side={side}
                   className={`dp-cutout dp-${cutout} ${landscape ? 'dp-cutout-landscape' : ''}`}
                 />
               )}

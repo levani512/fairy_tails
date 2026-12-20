@@ -192,6 +192,9 @@ export type Preview = {
   access: 'free' | 'premium';
   locked: boolean;
   languages: Language[];
+  // Older cached previews may not have these language-specific fields.
+  hasQuiz?: boolean;
+  pageCount?: number;
 };
 export type Catalog = {
   items: Preview[];
@@ -216,11 +219,8 @@ export class DomainError extends Error {
     super(message);
   }
 }
-export function assetsOf(
-  m: Manifest,
-  deduplicateBy: 'hash' | 'id' = 'hash',
-): Asset[] {
-  const assets = m.pages
+export function assetReferences(m: Manifest): Asset[] {
+  return m.pages
     .flatMap((p) => [
       p.illustration,
       p.video,
@@ -229,10 +229,16 @@ export function assetsOf(
       p.music?.asset,
       ...p.effects.map((e) => e.asset),
     ])
-    .concat(m.music?.asset, m.cover);
+    .concat(m.music?.asset, m.cover)
+    .filter((a): a is Asset => !!a);
+}
+export function assetsOf(
+  m: Manifest,
+  deduplicateBy: 'hash' | 'id' = 'hash',
+): Asset[] {
   return [
     ...new Map(
-      assets.filter((a): a is Asset => !!a).map((a) => [a[deduplicateBy], a]),
+      assetReferences(m).map((a) => [a[deduplicateBy], a]),
     ).values(),
   ];
 }

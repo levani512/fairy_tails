@@ -6,12 +6,12 @@ const cache = async () =>
   typeof caches === 'undefined'
     ? lanCache
     : caches.open('fairytails-assets-v1');
-const key = (a: Asset) => `${location.origin}/__asset/${a.hash}`;
+const key = (a: Pick<Asset, 'hash'>) => `${location.origin}/__asset/${a.hash}`;
 const blobs = new Map<string, string>();
-async function valid(a: Asset, r: Response | undefined) {
-  if (!r) return false;
+export async function verifiedBytes(a: Asset, r: Response | undefined) {
+  if (!r) return;
   const b = await r.arrayBuffer();
-  return (
+  if (
     b.byteLength === a.bytes &&
     Array.from(
       crypto.subtle
@@ -20,22 +20,44 @@ async function valid(a: Asset, r: Response | undefined) {
     )
       .map((n) => n.toString(16).padStart(2, '0'))
       .join('') === a.hash
-  );
+  )
+    return b;
+}
+function asResponse(a: Asset, bytes: ArrayBuffer) {
+  return new Response(bytes, { headers: { 'Content-Type': a.mime } });
+}
+export function objectURL(blob: Blob, lifetime: AbortSignal) {
+  if (lifetime.aborted) throw new Error('Loading cancelled');
+  const url = URL.createObjectURL(blob);
+  lifetime.addEventListener('abort', () => URL.revokeObjectURL(url), {
+    once: true,
+  });
+  return url;
+}
+async function fetchAndStore(a: Asset, signal?: AbortSignal) {
+  const response = await fetch(a.url, { signal });
+  if (!response.ok) throw new Error(`Media unavailable (${response.status})`);
+  const bytes = await verifiedBytes(a, response);
+  if (!bytes) throw new Error('Media integrity check failed');
+  await (await cache()).put(key(a), asResponse(a, bytes));
+  return bytes;
 }
 export const assetStore: AssetStore = {
   async has(a) {
-    return valid(a, await (await cache()).match(key(a)));
+    return !!(await verifiedBytes(a, await (await cache()).match(key(a))));
   },
   async put(a, signal) {
-    const r = await fetch(a.url, { signal });
-    if (!r.ok) throw new Error(`Media unavailable (${r.status})`);
-    if (!(await valid(a, r.clone())))
-      throw new Error('Media integrity check failed');
-    await (await cache()).put(key(a), r);
+    await fetchAndStore(a, signal);
   },
-  async resolve(a) {
+  async prepare(a, lifetime) {
+    const local = await verifiedBytes(a, await (await cache()).match(key(a)));
+    const bytes = local ?? (await fetchAndStore(a, lifetime));
+    return objectURL(new Blob([bytes], { type: a.mime }), lifetime);
+  },
+  async resolve(a, lifetime) {
     const r = await (await cache()).match(key(a));
     if (!r) return a.url;
+    if (lifetime) return objectURL(await r.blob(), lifetime);
     let url = blobs.get(a.hash);
     if (!url) {
       url = URL.createObjectURL(await r.blob());

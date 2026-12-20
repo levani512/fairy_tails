@@ -1,3 +1,4 @@
+import { saveProfile } from './profile-sync';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose';
 import { NextResponse } from 'next/server';
@@ -266,6 +267,7 @@ export async function parentHandler(req: Request, path: string[]) {
             }),
           ]);
           res = response({
+            owner: String(parentId),
             children: children.docs.map((d) => d.profile),
             attempts: attempts.docs.map((d) => d.attempt),
           });
@@ -276,43 +278,41 @@ export async function parentHandler(req: Request, path: string[]) {
           const raw = await req.text();
           if (raw.length > 500000)
             return response({ error: 'Request too large' }, 413);
-          const data = (
-            action === 'child' ? childSchema : quizAttemptSchema
-          ).parse(JSON.parse(raw));
-          const collection =
-            action === 'child' ? 'child-profiles' : 'quiz-attempts';
-          if (action === 'attempt') {
+
+          const input = JSON.parse(raw);
+          if (input.owner !== undefined && input.owner !== String(parentId)) {
+            res = response(
+              { error: 'Account changed. Reopen Parental Center.' },
+              409,
+            );
+          } else if (action === 'child') {
+            const profile = childSchema.parse(input);
+            const base = input.base ? childSchema.parse(input.base) : undefined;
+            const saved = await saveProfile(payload, parentId, profile, base);
+            res = response({ ok: true, profile: saved });
+          } else {
+            const attempt = quizAttemptSchema.parse(input);
             const child = await payload.find({
               collection: 'child-profiles',
-              where: {
-                ownerKey: { equals: `${parentId}:${(data as any).childId}` },
-              },
+              where: { ownerKey: { equals: parentId + ':' + attempt.childId } },
               limit: 1,
+              depth: 0,
             });
             if (!child.docs.length)
-              return response({ error: 'Child profile not found' }, 404);
+              res = response({ error: 'Child profile not found' }, 404);
+            else {
+              // The same attempt can be retried after an interrupted response.
+              await payload.db.pool.query(
+                'INSERT INTO quiz_attempts (owner_key,parent_id,attempt) VALUES ($1,$2,$3::jsonb) ON CONFLICT (owner_key) DO NOTHING',
+                [
+                  parentId + ':' + attempt.id,
+                  parentId,
+                  JSON.stringify(attempt),
+                ],
+              );
+              res = response({ ok: true });
+            }
           }
-          const ownerKey = `${parentId}:${data.id}`;
-          const existing = (
-            await payload.find({
-              collection,
-              where: { ownerKey: { equals: ownerKey } },
-              limit: 1,
-            })
-          ).docs[0];
-          const field = action === 'child' ? 'profile' : 'attempt';
-          if (existing && action === 'child')
-            await payload.update({
-              collection,
-              id: existing.id,
-              data: { [field]: data },
-            });
-          else if (!existing)
-            await payload.create({
-              collection,
-              data: { ownerKey, parent: parentId, [field]: data } as any,
-            });
-          res = response({ ok: true });
         } else res = response({ error: 'Not found' }, 404);
       }
     }

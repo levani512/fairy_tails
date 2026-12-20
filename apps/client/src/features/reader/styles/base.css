@@ -1,0 +1,92 @@
+[data-reader-safe-area='true'][data-illustration-safe='true'] {
+  --ft-reader-header-background: var(--ft-paper);
+  background-color: var(--ft-reader-header-background);
+}
+
+.ft-story-app,
+.ft-story-app * {
+  box-sizing: border-box;
+}
+.ft-story-app {
+  font-family:
+    ui-rounded,
+    'SF Pro Rounded',
+    'Nunito',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  color: #33352f;
+  font-synthesis: none;
+}
+:where(.ft-story-app button) {
+  font: inherit;
+  cursor: pointer;
+}
+:where(.ft-story-app h1, .ft-story-app h2) {
+  font-size: inherit;
+  font-weight: inherit;
+}
+.ft-story-app button:focus-visible {
+  outline: 3px solid #78c8ce;
+  outline-offset: 3px;
+}
+.ft-story-app figure,
+.ft-story-app p,
+.ft-story-app h1,
+.ft-story-app h2 {
+  margin: 0;
+}
+.ft-story-app svg {
+  display: block;
+}
+.ft-story-app {
+  position: relative;
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at 12% 18%,
+      rgb(255 255 255 / 72%) 0 2px,
+      transparent 3px
+    ),
+    radial-gradient(
+      circle at 86% 76%,
+      rgb(255 255 255 / 60%) 0 3px,
+      transparent 4px
+    ),
+    linear-gradient(145deg, #f7eee0 0%, #e6f2e5 52%, #dcecef 100%);
+}
+
+.ft-story-app::before,
+.ft-story-app::after {
+  position: absolute;
+  border: 1px solid rgb(88 136 116 / 14%);
+  border-radius: 999px;
+  content: '';
+}
+
+.ft-story-app::before {
+  width: 320px;
+  height: 320px;
+  top: -190px;
+  left: -90px;
+}
+
+.ft-story-app::after {
+  width: 260px;
+  height: 260px;
+  right: -120px;
+  bottom: -160px;
+}
+
+.ft-reader-shell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--ft-paper);
+  box-shadow: 0 28px 70px rgb(55 72 58 / 18%);
+}

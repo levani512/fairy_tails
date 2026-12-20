@@ -1,0 +1,43 @@
+/* Phone landscape Watch mode: centered artwork and a vertical control stack. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-story-reader.ft-watch-reader {
+    --ft-watch-safe-right: var(--ft-notch-right, 0px);
+    --ft-watch-side-gap: max(74px, calc(var(--ft-notch-left, 0px) + 9px));
+    --ft-watch-controls-gap: max(74px, calc(var(--ft-watch-safe-right) + 66px));
+  }
+  .ft-story-reader.ft-watch-reader .ft-story-layout.ft-watch-mode {
+    padding: 6px var(--ft-watch-controls-gap) 6px var(--ft-watch-side-gap);
+  }
+  [data-illustration-safe='true'] .ft-story-reader.ft-watch-reader .ft-illustration-card,
+  .ft-story-reader.ft-watch-reader .ft-illustration-card {
+    margin-left: 0;
+    margin-right: 0;
+  }
+  .ft-story-reader.ft-watch-reader .ft-utility-controls .ft-icon-button,
+  .ft-story-reader.ft-watch-reader .ft-utility-controls .ft-play-button {
+    width: 48px;
+    height: 48px;
+  }
+  .ft-story-reader.ft-watch-reader .ft-close-button,
+  .ft-story-reader.ft-watch-reader .ft-settings-wrap,
+  .ft-story-reader.ft-watch-reader .ft-utility-controls .ft-play-button {
+    position: absolute;
+    left: auto;
+    right: max(
+      calc(var(--ft-watch-safe-right) + 9px),
+      calc((var(--ft-visible-illustration-right-gap, var(--ft-watch-controls-gap)) + var(--ft-watch-safe-right)) / 2 - 24px)
+    );
+    bottom: auto;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+  .ft-story-reader.ft-watch-reader .ft-close-button { top: calc(50% - 60px); }
+  .ft-story-reader.ft-watch-reader .ft-settings-wrap { top: 50%; }
+  .ft-story-reader.ft-watch-reader .ft-utility-controls .ft-play-button { top: calc(50% + 60px); }
+  .ft-story-reader.ft-watch-reader .ft-utility-controls svg { width: 24px; height: 24px; }
+  .ft-story-reader.ft-watch-reader .ft-settings-panel {
+    top: 50%;
+    right: calc(100% + 12px);
+    transform: translateY(-50%);
+  }
+}

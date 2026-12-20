@@ -6,6 +6,7 @@ export type { Guest } from '../../../packages/shared/src/guest';
 export const metadata = {
   get: (key: string) => AsyncStorage.getItem(key),
   set: (key: string, value: string) => AsyncStorage.setItem(key, value),
+  setMany: (entries: [string, string][]) => AsyncStorage.multiSet(entries),
   remove: (key: string) => AsyncStorage.removeItem(key),
 };
 export const downloads = new DownloadManager(assetStore, metadata);

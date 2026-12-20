@@ -1,0 +1,41 @@
+/* Position the shared quiz toolbar on landscape phones. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-quiz-reader {
+    --iphone_space: 9px;
+    --ft-phone-art-width: calc((100dvh - 82px) * 2752 / 1536);
+    --ft-phone-panel-left: calc(18px + max(0px, var(--ft-notch-left, 0px) - 16px) + var(--ft-phone-art-width));
+  }
+  .ft-quiz-reader .ft-topbar {
+    height: 64px;
+    border: 0;
+    background: transparent;
+  }
+  .ft-quiz-reader .ft-story-brand {
+    position: absolute;
+    top: 0;
+    left: calc(9px + max(0px, var(--ft-notch-left, 0px) - 16px));
+    width: var(--ft-phone-art-width);
+    height: 64px;
+    margin: 0;
+    justify-content: center;
+  }
+  .ft-quiz-reader .ft-story-header-title {
+    width: auto;
+    max-width: calc(100% - 180px);
+    font-size: 26px;
+    text-align: center;
+  }
+  .ft-quiz-reader .ft-utility-controls { display: contents; }
+  .ft-quiz-reader .ft-icon-button { width: 40px; height: 40px; }
+  .ft-quiz-reader .ft-close-button,
+  .ft-quiz-reader .ft-settings-wrap {
+    position: fixed;
+    top: 12px;
+    right: auto;
+    left: calc(9px + max(0px, var(--ft-notch-left, 0px) - 16px));
+  }
+  .ft-quiz-reader .ft-settings-wrap {
+    left: calc(58px + max(0px, var(--ft-notch-left, 0px) - 16px));
+  }
+  .ft-quiz-reader .ft-settings-panel { left: 0; right: auto; top: calc(100% + 10px); }
+}

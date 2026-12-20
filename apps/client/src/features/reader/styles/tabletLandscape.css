@@ -1,0 +1,58 @@
+/* Tablet landscape reading keeps page navigation below the story. */
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) {
+    display: flex;
+    flex-direction: column;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar {
+    flex: 0 0 84px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar > .ft-page-controls {
+    display: none;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-story-layout {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-illustration-surface {
+    top: 0;
+    transform: translateX(-50%);
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy {
+    align-self: start;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-portrait-navigation {
+    display: flex;
+    flex: 0 0 80px;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 10px 14px 14px;
+  }
+}
+
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) > .ft-portrait-navigation > .ft-page-controls {
+    position: absolute;
+    left: 50%;
+    top: calc((100% + var(--ft-visible-illustration-bottom, 70%)) / 2);
+    transform: translate(-50%, -50%) scale(1.44);
+    transform-origin: center;
+  }
+}
+
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy.ft-finish-panel {
+    height: var(--ft-visible-illustration-height, 100%);
+    align-self: start;
+    padding-block: 0;
+    place-items: center;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-finish-panel .ft-finish-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+    gap: 24px;
+  }
+}

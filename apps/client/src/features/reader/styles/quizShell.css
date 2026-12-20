@@ -1,0 +1,49 @@
+.ft-quiz-confetti {
+  position: absolute;
+  z-index: 4;
+  top: 38%;
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.ft-quiz-confetti span {
+  position: absolute;
+  width: 13px;
+  height: 19px;
+  border-radius: 3px;
+  background: var(--confetti-color);
+  animation: ft-confetti-pop 1.25s cubic-bezier(0.16, 0.74, 0.32, 1) forwards;
+}
+
+.ft-quiz-confetti span:nth-child(3n) {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.ft-quiz-confetti span:nth-child(4n) {
+  width: 17px;
+  height: 9px;
+}
+
+@keyframes ft-confetti-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.25);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(
+        calc(-50% + var(--confetti-x)),
+        calc(-50% + var(--confetti-y))
+      )
+      rotate(var(--confetti-rotation)) scale(1);
+  }
+}

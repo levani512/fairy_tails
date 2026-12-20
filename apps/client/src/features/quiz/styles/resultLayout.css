@@ -1,0 +1,21 @@
+/* Keep all result messages evenly distributed in every quiz layout. */
+@media (max-width: 600px) and (orientation: portrait),
+  (max-height: 520px) and (orientation: landscape) {
+  .fq-result .fq-result-score { font-size: 22px; }
+  .fq-result .fq-result-score strong { font-size: 27px; }
+  .fq-result .fq-progress-note { font-size: 18px; }
+}
+
+@media (max-height: 375px) and (orientation: landscape),
+       (max-height: 710px) and (orientation: portrait) {
+  .fq-result {
+    width: 88%;
+    padding: 14px 0;
+    gap: 10px;
+  }
+  .fq-result h1 { font-size: clamp(21px, 4.1dvh, 26px); line-height: 1.14; }
+  .fq-result .fq-kicker { font-size: 22px; }
+  .fq-result .fq-result-score { font-size: 18px; }
+  .fq-result .fq-result-score strong { font-size: 21px; }
+  .fq-result .fq-progress-note { font-size: 15px; }
+}

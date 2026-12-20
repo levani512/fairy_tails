@@ -12,7 +12,31 @@ beforeEach(() => {
     'unit-test-signing-secret-at-least-thirty-two-characters',
   );
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+it('reuses preview URLs for a minute without extending their ten-minute lifetime', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-10-21T10:05:01Z'));
+  const context = { country: 'US', channel: 'web' as const, premium: false };
+  const issue = () => assetTicket(context, 's', 'a', 'hash', 'en', true);
+  const first = issue();
+  vi.advanceTimersByTime(50_000);
+  expect(issue()).toBe(first);
+  vi.advanceTimersByTime(10_000);
+  expect(issue()).not.toBe(first);
+  vi.advanceTimersByTime(540_000);
+  expect(() =>
+    verifyAssetTicket(first, {
+      story: 's',
+      asset: 'a',
+      hash: 'hash',
+      language: 'en',
+      cover: true,
+    }),
+  ).toThrow(/expired/);
+});
 it('verifies signed development context and rejects modified claims', () => {
   const { token } = issueDevelopmentSession({
     country: 'ES',

@@ -44,3 +44,12 @@ it('follows stable page IDs after reordering and rejects stale results', () => {
   ).toThrow('changed');
   expect(() => currentNarrationTarget([], target)).toThrow('removed');
 });
+
+it('does not assign a late result after a voice edit', () => {
+  const target = narrationTargets(pages, 'generate', true).targets[0];
+  const edited = {
+    ...pages[0],
+    defaultNarration: { text: 'Hello', voiceId: 'different' },
+  };
+  expect(() => currentNarrationTarget([edited], target)).toThrow('changed');
+});

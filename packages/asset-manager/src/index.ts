@@ -1,9 +1,17 @@
-import { assetsOf, type Asset, type Manifest } from '../../shared/src/index';
+import {
+  assetReferences,
+  assetsOf,
+  type Asset,
+  type Manifest,
+} from '../../shared/src/index';
+type StoredAsset = Pick<Asset, 'hash' | 'bytes' | 'mime'>;
 export interface AssetStore {
   has(a: Asset): Promise<boolean>;
   put(a: Asset, signal?: AbortSignal): Promise<void>;
-  resolve(a: Asset): Promise<string>;
-  remove(a: Asset): Promise<void>;
+  resolve(a: Asset, lifetime?: AbortSignal): Promise<string>;
+  // Stores that can verify and resolve the same buffer avoid a second disk read.
+  prepare?(a: Asset, lifetime: AbortSignal): Promise<string>;
+  remove(a: StoredAsset): Promise<void>;
 }
 export interface MetadataStore {
   get(key: string): Promise<string | null>;
@@ -50,6 +58,7 @@ export class DownloadManager {
   constructor(
     public assets: AssetStore,
     public metadata: MetadataStore,
+    private temporaryBudgetBytes = 128 * 1024 * 1024,
   ) {}
   key(id: string, language: string) {
     return `download:${id}:${language}`;
@@ -67,7 +76,18 @@ export class DownloadManager {
       ? { manifest: local, downloaded: true }
       : { manifest: await fetchManifest(), downloaded: false };
   }
-  async inspect(
+  async savedManifest(id: string, language: string) {
+    const key = this.key(id, language);
+    for (const suffix of ['', ':previous']) {
+      const raw = await this.metadata.get(key + suffix);
+      if (!raw) continue;
+      const record = JSON.parse(raw) as DownloadRecord;
+      if (record.state === 'downloaded' && usableOffline(record.manifest))
+        return record.manifest;
+    }
+  }
+  // Lobby badges only need metadata. Verify bytes before using an offline copy.
+  async status(
     id: string,
     language: string,
     updatedAt?: string,
@@ -76,13 +96,6 @@ export class DownloadManager {
     if (!raw) return null;
     const r = JSON.parse(raw) as DownloadRecord;
     if (r.state === 'downloading' && !this.running.has(this.key(id, language)))
-      r.state = 'error';
-    if (
-      r.state === 'downloaded' &&
-      !(
-        await Promise.all(assetsOf(r.manifest).map((a) => this.assets.has(a)))
-      ).every(Boolean)
-    )
       r.state = 'error';
     const latest =
       updatedAt ??
@@ -94,6 +107,35 @@ export class DownloadManager {
     )
       r.state = 'update-available';
     return r;
+  }
+  private checks = new Map<string, Promise<boolean>>();
+  private async verified(manifest: Manifest) {
+    const assets = assetsOf(manifest);
+    for (let i = 0; i < assets.length; i += 4) {
+      const checks = assets.slice(i, i + 4).map((asset) => {
+        const checking = this.checks.get(asset.hash);
+        if (checking) return checking;
+        const check = this.assets
+          .has(asset)
+          .finally(() => this.checks.delete(asset.hash));
+        this.checks.set(asset.hash, check);
+        return check;
+      });
+      if (!(await Promise.all(checks)).every(Boolean)) return false;
+    }
+    return true;
+  }
+  async inspect(id: string, language: string, updatedAt?: string) {
+    const record = await this.status(id, language, updatedAt);
+    if (
+      (record?.state === 'downloaded' ||
+        record?.state === 'update-available') &&
+      !(await this.verified(record.manifest))
+    ) {
+      record.state = 'error';
+      this.publish(record);
+    }
+    return record;
   }
   private running = new Map<string, Promise<void>>();
   private updateScan?: Promise<void>;
@@ -138,36 +180,97 @@ export class DownloadManager {
         if (
           Date.parse(updated.updatedAt) > Date.parse(record.manifest.updatedAt)
         )
-          await this.download(updated);
+          await this.updateSaved(updated);
       } catch {
         // An unavailable story or failed update must not stop the remaining stories.
       }
     }
   }
   private tail: Promise<void> = Promise.resolve();
+  private enqueue(task: () => Promise<void>) {
+    const result = this.tail.then(task);
+    this.tail = result.catch(() => {});
+    return result;
+  }
   private readers = new Map<symbol, Asset[]>();
-  private deferredCleanup = new Map<string, Asset>();
-  retainForReading(manifest: Manifest): () => Promise<void> {
+  private deferredCleanup = new Map<string, StoredAsset>();
+  retainForReading(manifest: Manifest, temporary = false): () => Promise<void> {
     const reader = Symbol('reader');
-    this.readers.set(reader, assetsOf(manifest));
-    return async () => {
-      this.readers.delete(reader);
-      await this.tail;
-      await this.removeUnreferenced([...this.deferredCleanup.values()]);
-    };
+    const assets = assetsOf(manifest);
+    this.readers.set(reader, assets);
+    // Register the files before preloading so interrupted sessions are included
+    // in the next cleanup, even if the process exits without releasing them.
+    if (temporary)
+      void this.enqueue(() => this.rememberTemporary(assets)).catch(() => {});
+    return () =>
+      this.enqueue(async () => {
+        if (!this.readers.delete(reader)) return;
+        if (temporary) await this.trimTemporary(assets);
+        if (this.deferredCleanup.size)
+          await this.removeUnreferenced([...this.deferredCleanup.values()]);
+      });
+  }
+  private async temporaryFiles(assets: Asset[]) {
+    const previous: StoredAsset[] = JSON.parse(
+      (await this.metadata.get('temporary-assets')) ?? '[]',
+    );
+    const recent = new Map(previous.map((asset) => [asset.hash, asset]));
+    // Store only file identities and sizes, never expiring delivery URLs.
+    for (const { hash, bytes, mime } of assets) {
+      recent.delete(hash);
+      recent.set(hash, { hash, bytes, mime });
+    }
+    return [...recent.values()];
+  }
+  private async rememberTemporary(assets: Asset[]) {
+    const recent = await this.temporaryFiles(assets);
+    await this.metadata.set('temporary-assets', JSON.stringify(recent));
+  }
+  private async trimTemporary(assets: Asset[]) {
+    const recent = await this.temporaryFiles(assets);
+    const saved = await this.savedHashes();
+    const temporary = recent.filter((asset) => !saved.has(asset.hash));
+    let size = temporary.reduce((sum, asset) => sum + asset.bytes, 0);
+    let evict = 0;
+    while (size > this.temporaryBudgetBytes && evict < temporary.length)
+      size -= temporary[evict++].bytes;
+    await this.removeUnreferenced(temporary.slice(0, evict), saved);
+    const kept = temporary.slice(evict);
+    for (const asset of kept) this.deferredCleanup.delete(asset.hash);
+    await this.metadata.set('temporary-assets', JSON.stringify(kept));
+  }
+  updateSaved(m: Manifest) {
+    return this.scheduleDownload(m, () => {}, undefined, true);
   }
   download(
     m: Manifest,
     onProgress: (r: DownloadRecord) => void = () => {},
     signal?: AbortSignal,
   ): Promise<void> {
+    return this.scheduleDownload(m, onProgress, signal, false);
+  }
+  private scheduleDownload(
+    m: Manifest,
+    onProgress: (r: DownloadRecord) => void,
+    signal: AbortSignal | undefined,
+    onlyIfSaved: boolean,
+  ) {
     const key = this.key(m.id, m.language),
       existing = this.running.get(key);
     if (existing) return existing;
-    const task = this.tail
-      .then(() => this.perform(m, onProgress, signal))
-      .finally(() => this.running.delete(key));
-    this.tail = task.catch(() => {});
+    const task = this.enqueue(async () => {
+      // A removal or a newer revision may have won while the request was in flight.
+      if (onlyIfSaved) {
+        const current = await this.status(m.id, m.language);
+        if (
+          !current ||
+          (current.state === 'downloaded' &&
+            Date.parse(current.manifest.updatedAt) >= Date.parse(m.updatedAt))
+        )
+          return;
+      }
+      await this.perform(m, onProgress, signal);
+    }).finally(() => this.running.delete(key));
     this.running.set(key, task);
     return task;
   }
@@ -195,20 +298,36 @@ export class DownloadManager {
         'download-index',
         JSON.stringify([...index, key]),
       );
-    const save = async () => {
-      await this.metadata.set(key, JSON.stringify(r));
+    const report = () => {
       this.publish(r);
       onProgress({ ...r });
     };
+    const save = async () => {
+      await this.metadata.set(key, JSON.stringify(r));
+      report();
+    };
     await save();
     try {
-      for (const a of assetsOf(m)) {
-        if (signal?.aborted) throw new Error('Download interrupted');
-        if (!(await this.assets.has(a))) await this.assets.put(a, signal);
-        if (!(await this.assets.has(a)))
-          throw new Error(`Asset verification failed: ${a.id}`);
-        r.completed++;
-        await save();
+      // Persist state transitions, not a full copy of every page after each
+      // file. A retry discovers completed files by their verified hashes.
+      const assets = assetsOf(m);
+      for (let i = 0; i < assets.length; i += 4) {
+        const batch = await Promise.allSettled(
+          assets.slice(i, i + 4).map(async (a) => {
+            if (signal?.aborted) throw new Error('Download interrupted');
+            if (!(await this.assets.has(a))) {
+              await this.assets.put(a, signal);
+              if (!(await this.assets.has(a)))
+                throw new Error(`Asset verification failed: ${a.id}`);
+            }
+            if (signal?.aborted) throw new Error('Download interrupted');
+            r.completed++;
+            report();
+          }),
+        );
+        // No writes from this batch may outlive its queue slot on failure.
+        for (const result of batch)
+          if (result.status === 'rejected') throw result.reason;
       }
       r.state = 'downloaded';
       await save();
@@ -233,10 +352,12 @@ export class DownloadManager {
       /* Leftover bytes can be removed on a later explicit deletion. */
     }
   }
-  async remove(id: string, language: string) {
-    if (this.running.size) throw new Error('Wait for downloads to finish');
+  remove(id: string, language: string) {
+    return this.enqueue(() => this.performRemoval(id, language));
+  }
+  private async performRemoval(id: string, language: string) {
     const key = this.key(id, language),
-      record = await this.inspect(id, language);
+      record = await this.status(id, language);
     if (!record) return;
     const old = await this.metadata.get(`${key}:previous`);
     const candidates = [
@@ -251,19 +372,27 @@ export class DownloadManager {
     await this.metadata.remove(`${key}:previous`);
     await this.metadata.remove(`${key}:latest`);
     await this.metadata.set('download-index', JSON.stringify(remaining));
-    await this.removeUnreferenced(candidates);
     this.publish({
       manifest: record.manifest,
       state: 'not-downloaded',
       completed: 0,
     });
+    await this.removeUnreferenced(candidates);
   }
-  private async removeUnreferenced(candidates: Asset[]) {
+  private async savedHashes() {
     const keys: string[] = JSON.parse(
         (await this.metadata.get('download-index')) ?? '[]',
       ),
       used = new Set<string>();
     for (const key of keys) {
+      const preview = await this.metadata.get(
+        key.replace(/^download:/, 'preview:'),
+      );
+      if (preview) {
+        const { thumbnail, cover } = JSON.parse(preview);
+        if (thumbnail) used.add(thumbnail.hash);
+        if (cover) used.add(cover.hash);
+      }
       for (const suffix of ['', ':previous']) {
         const raw = await this.metadata.get(key + suffix);
         if (raw)
@@ -272,6 +401,13 @@ export class DownloadManager {
           );
       }
     }
+    return used;
+  }
+  private async removeUnreferenced(
+    candidates: StoredAsset[],
+    saved?: Set<string>,
+  ) {
+    const used = saved ?? (await this.savedHashes());
     for (const a of candidates) {
       const reading = [...this.readers.values()].some((assets) =>
         assets.some((asset) => asset.hash === a.hash),
@@ -290,26 +426,19 @@ export class DownloadManager {
       const old = await this.metadata.get(`${this.key(id, language)}:previous`);
       if (old) {
         const previous = JSON.parse(old) as DownloadRecord;
-        if (
-          (
-            await Promise.all(
-              assetsOf(previous.manifest).map((a) => this.assets.has(a)),
-            )
-          ).every(Boolean)
-        )
-          r = previous;
+        if (await this.verified(previous.manifest)) r = previous;
       }
     }
     if (r?.state !== 'downloaded' && r?.state !== 'update-available')
       return null;
-    if (
-      r.manifest.access === 'premium' &&
-      (!r.manifest.offlineUntil ||
-        Date.parse(r.manifest.offlineUntil) < Date.now())
-    )
-      return null;
-    return r.manifest;
+    return usableOffline(r.manifest) ? r.manifest : null;
   }
+}
+function usableOffline(manifest: Manifest) {
+  return (
+    manifest.access !== 'premium' ||
+    (!!manifest.offlineUntil && Date.parse(manifest.offlineUntil) >= Date.now())
+  );
 }
 export function prioritizedAssets(m: Manifest, index: number) {
   const order = [
@@ -319,41 +448,74 @@ export function prioritizedAssets(m: Manifest, index: number) {
   ];
   return assetsOf({ ...m, pages: order });
 }
-export async function preparePage(
-  m: Manifest,
-  index: number,
+
+async function prepareAsset(
   store: AssetStore,
+  asset: Asset,
   signal: AbortSignal,
 ) {
-  const p = m.pages[index];
-  if (!p) throw new Error('Page not found');
-  await Promise.all(
-    [p.illustration, p.narration].map(async (a) => {
-      if (!a) return;
-      if (!(await store.has(a))) await store.put(a, signal);
-      if (!(await store.has(a)))
-        throw new Error(`Essential media missing: ${a.id}`);
-    }),
-  );
-  return {
-    illustration: true,
-    narration: true,
-    video: !p.video || (await store.has(p.video)),
-  };
+  for (let attempt = 0; ; attempt++) {
+    if (signal.aborted) throw new Error('Loading cancelled');
+    try {
+      if (store.prepare) return await store.prepare(asset, signal);
+      if (!(await store.has(asset))) {
+        if (signal.aborted) throw new Error('Loading cancelled');
+        await store.put(asset, signal);
+      }
+      if (signal.aborted) throw new Error('Loading cancelled');
+      return await store.resolve(asset, signal);
+    } catch (error) {
+      // Retry only this file, once. Permanent failures need a new request or user action.
+      if (signal.aborted) throw new Error('Loading cancelled');
+      if (
+        attempt ||
+        !(error instanceof Error) ||
+        !/network|failed to fetch|fetch failed|load failed|timed? ?out|\((408|5\d\d)\)/i.test(
+          error.message,
+        )
+      )
+        throw error;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
 }
+// Resolve each unique file only after it is available locally. Keep the original
+// delivery URLs intact for download updates and retries.
 export async function preload(
   m: Manifest,
   index: number,
   store: AssetStore,
   signal: AbortSignal,
+  downloaded: boolean,
+  onProgress: (percent: number) => void,
 ) {
+  if (!m.pages[index]) throw new Error('Page not found');
   const queue = prioritizedAssets(m, index);
+  const total = queue.reduce((sum, a) => sum + Math.max(1, a.bytes), 0);
+  const urls = new Map<string, string>();
+  let completed = 0;
+  const checkActive = () => {
+    if (signal.aborted) throw new Error('Loading cancelled');
+  };
   await Promise.all(
-    Array.from({ length: 2 }, async () => {
-      while (queue.length && !signal.aborted) {
+    Array.from({ length: 4 }, async () => {
+      while (queue.length) {
+        checkActive();
         const a = queue.shift()!;
-        if (!(await store.has(a))) await store.put(a, signal);
+        // DownloadManager.open already verified every file for offline readers.
+        const url = downloaded
+          ? await store.resolve(a, signal)
+          : await prepareAsset(store, a, signal);
+        checkActive();
+        if (url === a.url)
+          throw new Error('Story media could not be saved on this device.');
+        urls.set(a.hash, url);
+        completed += Math.max(1, a.bytes);
+        onProgress(Math.floor((100 * completed) / total));
       }
     }),
   );
+  const copy = structuredClone(m);
+  for (const ref of assetReferences(copy)) ref.url = urls.get(ref.hash)!;
+  return copy;
 }

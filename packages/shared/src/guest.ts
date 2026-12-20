@@ -3,9 +3,42 @@ const guestSchema = z.object({
   id: z.string(),
   favorites: z.array(z.string()),
   progress: z.record(z.string(), z.number().int().nonnegative()),
+  inProgress: z.array(z.string()).optional(),
   completed: z.array(z.string()),
 });
 export type Guest = z.infer<typeof guestSchema>;
+
+// Newest first. Old profiles only recorded page numbers and story-wide finishes.
+export function unfinishedKeys(reader: Guest) {
+  return (
+    reader.inProgress ??
+    Object.keys(reader.progress)
+      .filter(
+        (key) => !reader.completed.includes(key.slice(0, key.lastIndexOf(':'))),
+      )
+      .reverse()
+  );
+}
+
+export function bookmark(
+  reader: Guest,
+  id: string,
+  language: string,
+  page: number,
+  completed: boolean,
+): Guest {
+  const key = `${id}:${language}`;
+  const remaining = unfinishedKeys(reader).filter((item) => item !== key);
+  return {
+    ...reader,
+    progress: { ...reader.progress, [key]: page },
+    inProgress: completed ? remaining : [key, ...remaining],
+    completed:
+      completed && !reader.completed.includes(id)
+        ? [...reader.completed, id]
+        : reader.completed,
+  };
+}
 export interface GuestStorage {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
@@ -35,17 +68,20 @@ export class GuestRepository {
     await this.storage.set('guest', JSON.stringify(guest));
     return guest;
   }
+  private serial(task: () => Promise<Guest>) {
+    const next = this.queue.then(task);
+    this.queue = next.catch(() => {});
+    return next;
+  }
   update(change: (guest: Guest) => Guest) {
-    const next = this.queue.then(async () => {
+    return this.serial(async () => {
       const guest = guestSchema.parse(change(await this.read()));
       await this.storage.set('guest', JSON.stringify(guest));
       return guest;
     });
-    this.queue = next.catch(() => {});
-    return next;
   }
   load() {
-    return this.update((g) => g);
+    return this.serial(() => this.read());
   }
   toggleFavorite(id: string) {
     return this.update((g) => ({
@@ -61,13 +97,6 @@ export class GuestRepository {
     page: number,
     completed = false,
   ) {
-    return this.update((g) => ({
-      ...g,
-      progress: { ...g.progress, [`${id}:${language}`]: page },
-      completed:
-        completed && !g.completed.includes(id)
-          ? [...g.completed, id]
-          : g.completed,
-    }));
+    return this.update((g) => bookmark(g, id, language, page, completed));
   }
 }

@@ -8,6 +8,8 @@ Every completed quiz saves an attempt for the child selected when the quiz start
 
 Account profiles are separate from device-only profiles. After signing in, **Copy device profiles to account** explicitly copies the local profiles and history to that account. Pending changes are retained locally when syncing fails. Reopen Parental Center or press Sync progress to retry. Quiz completion also attempts sync. Results are learning feedback, not tamper-proof exam results.
 
+See [Family data and recovery](PRIVACY.md) for sync conflicts, session expiry, sign-out and data removal.
+
 ## Google and Apple setup
 
 Live provider login has not been tested because credentials are not configured. The local profile and stats features work now. Sign-in currently targets the web app, including iPhone/iPad browsers; a native-app callback flow is not implemented.

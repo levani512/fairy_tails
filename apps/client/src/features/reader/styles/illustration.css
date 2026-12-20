@@ -1,0 +1,157 @@
+.ft-story-layout {
+  display: grid;
+  height: calc(100% - 84px);
+  grid-template-columns: minmax(0, 1.78fr) minmax(290px, 0.72fr);
+  gap: clamp(14px, 2.1vw, 26px);
+  padding: clamp(14px, 2.2vw, 26px);
+  background: var(--ft-paper);
+}
+
+.ft-illustration-card {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 42px;
+  background: #dcecc5;
+  box-shadow: inset 0 0 0 1px rgb(62 99 75 / 10%);
+  perspective: 1200px;
+}
+
+.ft-illustration-card::after {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 -60px 80px rgb(35 67 39 / 12%);
+  content: '';
+  pointer-events: none;
+}
+
+.ft-illustration-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  filter: saturate(0.96) contrast(0.98);
+}
+
+.ft-illustration-card .ft-scene-image {
+  position: absolute;
+  inset: 0;
+}
+
+.ft-scene-under {
+  animation: ft-scene-reveal 1100ms ease both;
+  transform: scale(1.01);
+}
+
+.ft-incoming-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ft-folding-sheet {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+  transform-style: preserve-3d;
+  will-change: transform;
+  border-radius: inherit;
+}
+
+.ft-folding-sheet::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 3%),
+    rgb(255 252 234 / 34%) 48%,
+    rgb(74 57 35 / 22%)
+  );
+  content: '';
+  opacity: 0;
+  animation: ft-paper-shade 1100ms ease-in-out both;
+}
+
+/* Peel the lower corner diagonally toward the book's upper spine. */
+.ft-fold-forward {
+  transform-origin: top left;
+  animation: ft-fold-forward 1100ms linear both;
+}
+
+.ft-fold-backward {
+  transform-origin: top right;
+  animation: ft-fold-backward 1100ms linear both;
+}
+
+.ft-folding-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(135deg, #b8aa89 0%, #fffbed 48%, #e5d6b7 100%);
+  clip-path: var(--ft-curl-clip);
+}
+
+@keyframes ft-fold-forward {
+  0% {
+    animation-timing-function: ease-in;
+    transform: rotate3d(1, -1, 0, 0deg);
+  }
+  25% {
+  }
+  65% {
+    animation-timing-function: ease-out;
+    transform: rotate3d(1, -1, 0, 22deg);
+  }
+  100% {
+    transform: rotate3d(1, -1, 0, 65deg);
+  }
+}
+
+@keyframes ft-fold-backward {
+  0% {
+    animation-timing-function: ease-in;
+    transform: rotate3d(1, 1, 0, 0deg);
+  }
+  25% {
+  }
+  65% {
+    animation-timing-function: ease-out;
+    transform: rotate3d(1, 1, 0, 22deg);
+  }
+  100% {
+    transform: rotate3d(1, 1, 0, 65deg);
+  }
+}
+
+@keyframes ft-paper-shade {
+  0% {
+    opacity: 0;
+  }
+
+  52% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes ft-scene-reveal {
+  from {
+    filter: saturate(0.82) brightness(0.9);
+  }
+
+  to {
+    filter: saturate(0.96) brightness(1);
+  }
+}

@@ -1,0 +1,132 @@
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) .ft-topbar,
+  .ft-quiz-reader .ft-topbar {
+    padding-right: 14px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls,
+  .ft-quiz-reader .ft-utility-controls {
+    padding-right: 0;
+    align-items: center;
+    gap: 12px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls .ft-icon-button,
+  .ft-quiz-reader .ft-utility-controls .ft-icon-button,
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls .ft-play-button {
+    width: 46px;
+    height: 46px;
+    margin: 0;
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) {
+  .ft-quiz-reader {
+    grid-template-rows: 96px minmax(0, 1fr);
+  }
+  .ft-quiz-reader .ft-topbar {
+    height: 96px;
+    padding-block: 8px;
+    padding-right: 14px;
+    align-items: center;
+  }
+  .ft-quiz-reader .ft-utility-controls {
+    padding-right: 0;
+    gap: 12px;
+  }
+  .ft-quiz-reader .ft-utility-controls .ft-icon-button {
+    width: 54px;
+    height: 54px;
+    margin: 0;
+    flex-shrink: 0;
+  }
+  .ft-quiz-reader .ft-utility-controls .ft-icon-button svg {
+    width: 27px;
+    height: 27px;
+  }
+  .ft-quiz-reader .ft-settings-panel {
+    top: 66px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-topbar {
+    height: 96px;
+    flex-basis: 96px;
+    padding-block: 8px;
+    padding-right: 14px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls {
+    padding-right: 0;
+    gap: 12px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls .ft-play-button,
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls .ft-icon-button {
+    width: 54px;
+    height: 54px;
+    margin: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader)
+    .ft-utility-controls
+    > .ft-play-button
+    svg,
+  .ft-story-reader:not(.ft-watch-reader)
+    .ft-utility-controls
+    .ft-icon-button
+    svg {
+    width: 27px;
+    height: 27px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-settings-panel {
+    top: 66px;
+  }
+}
+
+@media (min-width: 700px) and (min-height: 600px) {
+  .ft-reader-shell:not(.ft-watch-reader) .ft-topbar {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .ft-reader-shell:not(.ft-watch-reader) .ft-story-brand {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    margin-left: 0;
+    margin-right: 18px;
+    gap: 12px;
+  }
+  .ft-reader-shell:not(.ft-watch-reader) .ft-topbar > .ft-page-controls,
+  .ft-reader-shell:not(.ft-watch-reader) .ft-topbar > div:empty {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .ft-reader-shell:not(.ft-watch-reader) .ft-utility-controls {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .ft-reader-shell:not(.ft-watch-reader) .ft-app-logo {
+    width: 48px;
+    height: 48px;
+  }
+  .ft-reader-shell:not(.ft-watch-reader) .ft-app-logo svg {
+    width: 30px;
+    height: 30px;
+  }
+  .ft-reader-shell:not(.ft-watch-reader) .ft-story-header-title {
+    max-width: min(32vw, 360px);
+    font-size: clamp(26px, 2.8vw, 32px);
+  }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .ft-reader-shell:not(.ft-watch-reader) .ft-topbar {
+    padding-inline: 10px;
+  }
+  .ft-reader-shell:not(.ft-watch-reader) .ft-story-brand {
+    margin-left: 0;
+  }
+  .ft-reader-shell:not(.ft-watch-reader) .ft-utility-controls {
+    padding-right: 0;
+  }
+}
+
+.ft-reader-shell.ft-story-reader .ft-app-logo {
+  width: var(--ft-story-logo-size);
+  height: var(--ft-story-logo-size);
+}

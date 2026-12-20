@@ -1,3 +1,8 @@
+import {
+  batchSchema,
+  narrationKey,
+  resumeNarration,
+} from './narration-checkpoints';
 import type { Endpoint } from 'payload';
 import { readFile } from 'node:fs/promises';
 import { resolve, basename } from 'node:path';
@@ -90,24 +95,90 @@ export const narrationEndpoints: Endpoint[] = [
           input.text.length > 5000
         )
           throw new Error('Enter narration text (up to 5,000 characters).');
+
+        const batch = input.batch ? batchSchema.parse(input.batch) : undefined;
+        if (batch) {
+          const story = await req.payload.findByID({
+            collection: 'stories',
+            id: batch.storyId,
+            depth: 0,
+            overrideAccess: false,
+            req,
+            select: { pages: true },
+          });
+          if (!story.pages?.some((page) => page.id === batch.pageId))
+            throw new Error(
+              'Save the story before generating or syncing new pages.',
+            );
+        }
         if (action === 'generate') {
           if (
             typeof input.voiceId !== 'string' ||
             !/^[a-zA-Z0-9_-]{1,100}$/.test(input.voiceId)
           )
             throw new Error('Select a narration voice.');
-          const audio = await eleven(
-            `v1/text-to-speech/${input.voiceId}?output_format=mp3_44100_128`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                text: input.text,
-                model_id: process.env.ELEVENLABS_MODEL_ID || 'eleven_v3',
-              }),
-            },
-          );
-          return new Response(await audio.arrayBuffer(), {
+          const model = process.env.ELEVENLABS_MODEL_ID || 'eleven_v3';
+          const generate = async () => {
+            const audio = await eleven(
+              `v1/text-to-speech/${input.voiceId}?output_format=mp3_44100_128`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  text: input.text,
+                  model_id: model,
+                }),
+              },
+            );
+
+            return audio.arrayBuffer();
+          };
+          if (batch) {
+            const key = narrationKey(
+              batch,
+              'generate',
+              input.text,
+              JSON.stringify([input.voiceId, model]),
+            );
+            const result = await resumeNarration(
+              req.payload,
+              key,
+              async () => {
+                const data = Buffer.from(await generate());
+                const saved = await req.payload.create({
+                  collection: 'media',
+                  overrideAccess: false,
+                  req,
+                  file: {
+                    data,
+                    mimetype: 'audio/mpeg',
+                    name:
+                      'narration-' + batch.pageId + '-' + Date.now() + '.mp3',
+                    size: data.length,
+                  },
+                  data: {
+                    alt: 'Narration: ' + input.text.slice(0, 80),
+                    kind: 'audio',
+                    processing: 'pending',
+                  },
+                });
+                return { id: saved.id };
+              },
+              async ({ id }) => {
+                const media = await req.payload.findByID({
+                  collection: 'media',
+                  id,
+                  depth: 0,
+                  disableErrors: true,
+                  overrideAccess: false,
+                  req,
+                });
+                return !!media?.mimeType?.startsWith('audio/');
+              },
+            );
+            return Response.json(result);
+          }
+          return new Response(await generate(), {
             headers: {
               'Content-Type': 'audio/mpeg',
               'Cache-Control': 'no-store',
@@ -129,33 +200,50 @@ export const narrationEndpoints: Endpoint[] = [
             );
           if (!media.filename || basename(media.filename) !== media.filename)
             throw new Error('Invalid audio filename.');
-          const bytes = process.env.S3_BUCKET
-            ? new Uint8Array(
-                await (
-                  await fetch(await privateObjectURL(media.filename))
-                ).arrayBuffer(),
-              )
-            : new Uint8Array(await readFile(resolve('media', media.filename)));
-          const form = new FormData();
-          form.append(
-            'file',
-            new Blob([bytes], { type: media.mimeType }),
-            media.filename,
-          );
-          form.append('text', input.text);
-          const result = await (
-            await eleven('v1/forced-alignment', { method: 'POST', body: form })
-          ).json();
-          const timings = alignmentTimings(
+          const align = async () => {
+            if (!media.filename || !media.durationMs || !media.mimeType)
+              throw new Error('Missing audio file or duration.');
+            const bytes = process.env.S3_BUCKET
+              ? new Uint8Array(
+                  await (
+                    await fetch(await privateObjectURL(media.filename))
+                  ).arrayBuffer(),
+                )
+              : new Uint8Array(
+                  await readFile(resolve('media', media.filename)),
+                );
+            const form = new FormData();
+            form.append(
+              'file',
+              new Blob([bytes], { type: media.mimeType }),
+              media.filename,
+            );
+            form.append('text', input.text);
+            const result = await (
+              await eleven('v1/forced-alignment', {
+                method: 'POST',
+                body: form,
+              })
+            ).json();
+            const timings = alignmentTimings(
+              input.text,
+              result.words,
+              media.durationMs,
+            );
+            return {
+              timings,
+              durationMs: media.durationMs,
+              syncState: { text: input.text, audioId: String(media.id) },
+            };
+          };
+          if (!batch) return Response.json(await align());
+          const key = narrationKey(
+            batch,
+            'sync',
             input.text,
-            result.words,
-            media.durationMs,
+            JSON.stringify([media.id, media.hash, media.durationMs]),
           );
-          return Response.json({
-            timings,
-            durationMs: media.durationMs,
-            syncState: { text: input.text, audioId: String(media.id) },
-          });
+          return Response.json(await resumeNarration(req.payload, key, align));
         }
         return Response.json(
           { error: 'Unknown narration action.' },

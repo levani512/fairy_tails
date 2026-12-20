@@ -9,6 +9,7 @@ import {
   type Repository,
 } from '../../../../../src/api';
 import { toStory, toHome, deliveryManifest } from '../../../../../src/content';
+import { StoryCache } from '../../../../../src/story-cache';
 import {
   preview,
   resolveVariant,
@@ -25,6 +26,7 @@ import {
   type Manifest,
 } from '../../../../../../../packages/shared/src/index';
 export const dynamic = 'force-dynamic';
+const storyCache = new StoryCache();
 const counts = new Map<string, { n: number; until: number }>();
 export async function GET(
   req: Request,
@@ -34,8 +36,10 @@ export async function GET(
     const origin = req.headers.get('origin');
     if (origin && origin !== process.env.CLIENT_ORIGIN)
       throw new DomainError('INVALID_INPUT', 'Origin not permitted', 403);
-    // Single-process limit. Deploy behind a trusted gateway with per-client distributed limiting.
-    const key = 'global';
+    const path = (await params).path.join('/');
+    // A burst of media preloads must not consume the catalog's request budget.
+    // Keep process-local limits until a trusted gateway supplies client identity.
+    const key = /^(assets|character-images)\//.test(path) ? 'media' : 'catalog';
     const now = Date.now();
     let rate = counts.get(key);
     if (!rate || rate.until < now) {
@@ -50,24 +54,87 @@ export async function GET(
         { status: 429 },
       );
     const payload = await getPayload({ config }),
-      url = new URL(req.url),
-      path = (await params).path.join('/');
+      url = new URL(req.url);
     let context = requestContext(req);
-    let loaded: Awaited<ReturnType<typeof toStory>>[] | undefined;
+    let catalogRevisions: Map<string, string> | undefined;
     const repo: Repository = {
-      stories: async () =>
-        loaded ??
-        (loaded = await Promise.all(
-          (
-            await payload.find({
-              collection: 'stories',
-              where: { status: { equals: 'published' } },
-              limit: 1000,
-              depth: 3,
-              overrideAccess: true,
-            })
-          ).docs.map((d) => toStory(d, payload)),
-        )),
+      catalogIndex: async () => {
+        const { docs } = await payload.find({
+          collection: 'stories',
+          where: { status: { equals: 'published' } },
+          pagination: false,
+          depth: 0,
+          select: {
+            status: true,
+            updatedAt: true,
+            access: true,
+            minAge: true,
+            maxAge: true,
+            tags: true,
+            defaultLanguage: true,
+            translations: { language: true },
+          },
+          overrideAccess: true,
+        });
+        catalogRevisions = new Map(
+          docs.map((d) => [String(d.id), d.updatedAt]),
+        );
+        return docs.map((d) => ({
+          id: String(d.id),
+          minAge: d.minAge ?? 2,
+          maxAge: d.maxAge ?? 6,
+          status: d.status,
+          access: d.access,
+          tags: (d.tags ?? []).map((tag) =>
+            String(typeof tag === 'object' ? tag.id : tag),
+          ),
+          translations: Object.fromEntries(
+            [
+              d.defaultLanguage ?? 'en',
+              ...(d.translations ?? []).map((t) => t.language),
+            ].map((language) => [language, true]),
+          ),
+        }));
+      },
+      stories: async (id) => {
+        const ids = Array.isArray(id) ? id : id ? [id] : [];
+        if (!ids.length || ids.some((value) => !/^[1-9]\d*$/.test(value)))
+          return [];
+        const published =
+          catalogRevisions ??
+          new Map(
+            (
+              await payload.find({
+                collection: 'stories',
+                where: {
+                  status: { equals: 'published' },
+                  id: { in: ids.map(Number) },
+                },
+                depth: 0,
+                pagination: false,
+                select: { updatedAt: true },
+                overrideAccess: true,
+              })
+            ).docs.map((d) => [String(d.id), d.updatedAt]),
+          );
+        const revisions = ids.flatMap((id) => {
+          const updatedAt = published.get(id);
+          return updatedAt ? [{ id, updatedAt }] : [];
+        });
+        return storyCache.load(revisions, async (missing) => {
+          const { docs } = await payload.find({
+            collection: 'stories',
+            where: {
+              status: { equals: 'published' },
+              id: { in: missing.map(Number) },
+            },
+            pagination: false,
+            depth: 3,
+            overrideAccess: true,
+          });
+          return Promise.all(docs.map((d) => toStory(d, payload)));
+        });
+      },
       homes: async () =>
         (
           await payload.find({
@@ -171,18 +238,19 @@ export async function GET(
         language = languageSchema.parse(
           url.searchParams.get('language') ?? 'en',
         );
-      const stories = await repo.stories(),
-        story = stories.find((s) => s.id === storyId);
-      if (!story) throw new DomainError('NOT_FOUND', 'Story not found', 404);
+      if (!storyId) throw new DomainError('NOT_FOUND', 'Story not found', 404);
       const ticket = url.searchParams.get('ticket');
       if (ticket)
         context = verifyAssetTicket(ticket, {
-          story: story.id,
+          story: storyId,
           asset: id,
           hash: url.searchParams.get('hash') ?? '',
           language,
           cover: url.searchParams.get('cover') === '1',
         });
+      const [stories, homes] = await Promise.all([repo.stories(storyId), repo.homes()]);
+      const story = stories.find((s) => s.id === storyId);
+      if (!story) throw new DomainError('NOT_FOUND', 'Story not found', 404);
       const translation = story.translations[language];
       const publicImage = [translation?.cover, translation?.thumbnail].find(
         (a) => a?.id === id,
@@ -191,7 +259,7 @@ export async function GET(
       if (url.searchParams.get('cover') === '1' && publicImage) {
         preview(
           story,
-          resolveVariant(await repo.homes(), { ...context, language }),
+          resolveVariant(homes, { ...context, language }),
           { ...context, language },
         );
         asset = publicImage;
@@ -199,17 +267,21 @@ export async function GET(
         asset = allowedAsset(
           story,
           { ...context, language },
-          await repo.homes(),
+          homes,
           id,
         );
       }
       if (!asset || url.searchParams.get('hash') !== asset.hash)
         throw new DomainError('ASSET_MISSING', 'Asset unavailable', 404);
-      const media: any = await payload.findByID({
+      const media = await payload.findByID({
         collection: 'media',
         id,
+        depth: 0,
+        select: { filename: true, hash: true, processing: true },
         overrideAccess: true,
       });
+      if (!media.filename || media.processing !== 'ready' || media.hash !== asset.hash)
+        throw new DomainError('ASSET_MISSING', 'Asset unavailable', 404);
       // Private storage delivery: no direct public bucket URLs. S3 adapter requires its deployment delivery integration.
       if (process.env.S3_BUCKET) {
         const { privateObjectURL } = await import('../../../../../src/s3');

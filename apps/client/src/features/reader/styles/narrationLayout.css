@@ -1,0 +1,199 @@
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-story-reader {
+    --ft-story-logo-size: 40px;
+  }
+}
+
+@media (orientation: portrait) {
+  .ft-story-reader {
+    --ft-story-logo-size: 42px;
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) {
+  .ft-story-reader {
+    --ft-story-logo-size: 54px;
+  }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .ft-story-reader:not(.ft-watch-reader) {
+    --ft-header-gap: 10px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-topbar {
+    padding-inline: var(--ft-header-gap);
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-brand {
+    position: absolute;
+    left: var(--ft-header-gap);
+    width: calc(50% - var(--ft-header-gap));
+    gap: var(--ft-header-gap);
+    margin: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-header-title {
+    --ft-title-fit-height: 56;
+    font-size: 18px;
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    max-width: none;
+    max-height: 56px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls {
+    grid-column: 2;
+    gap: var(--ft-header-gap);
+    padding-right: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-layout {
+    padding-top: calc(2 * var(--ft-header-gap));
+    padding-inline: var(--ft-header-gap);
+    gap: calc(2 * var(--ft-header-gap));
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-illustration-card {
+    border-radius: 18px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-portrait-navigation {
+    align-items: flex-start;
+    padding-top: calc(2 * var(--ft-header-gap));
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy:not(.ft-finish-panel) {
+    width: calc(100% + 2 * var(--ft-header-gap));
+    margin-inline: calc(-1 * var(--ft-header-gap));
+  }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-brand {
+    top: 50%;
+    transform: translateY(-50%);
+    align-items: center;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls {
+    align-self: center;
+    align-items: center;
+  }
+  .ft-story-reader .ft-sparkle-button {
+    width: var(--ft-story-logo-size);
+    height: var(--ft-story-logo-size);
+    top: 18px;
+    right: 18px;
+  }
+  .ft-story-reader .ft-sparkle-button svg {
+    width: 20px;
+    height: 20px;
+  }
+  .ft-story-reader .ft-portrait-navigation .ft-nav-button {
+    width: calc(var(--ft-story-logo-size) * 1.5);
+    height: calc(var(--ft-story-logo-size) * 1.5);
+    flex-shrink: 0;
+  }
+  .ft-story-reader .ft-portrait-navigation .ft-nav-button svg {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) {
+    --iphone_space: 9px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-app-logo,
+  .ft-story-reader:not(.ft-watch-reader) .ft-play-button,
+  .ft-story-reader:not(.ft-watch-reader) .ft-icon-button,
+  .ft-story-reader:not(.ft-watch-reader) .ft-nav-button {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-play-button {
+    margin-right: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-brand,
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls {
+    gap: var(--iphone_space);
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-layout {
+    padding: var(--iphone_space);
+    padding-left: var(--ft-phone-left);
+    gap: var(--iphone_space);
+    grid-template-columns: var(--ft-phone-art-width)
+      minmax(0, 1fr);
+  }
+  [data-illustration-safe='true']
+    .ft-story-reader:not(.ft-watch-reader)
+    .ft-illustration-card {
+    margin-left: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy:not(.ft-finish-panel) {
+    margin-left: 0;
+    margin-right: calc(-1 * var(--iphone_space));
+    width: calc(100% + var(--iphone_space));
+    height: 100%;
+    border-top-left-radius: 18px;
+    border-bottom-left-radius: 18px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) .ft-sparkle-button {
+    width: 40px;
+    height: 40px;
+    top: 18px;
+    right: 18px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-sparkle-button svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) .ft-illustration-card {
+    border-radius: 18px;
+  }
+}
+
+/* Keep the scrolling viewport inset, even midway through a long narration. */
+.ft-story-reader .ft-story-copy:not(.ft-finish-panel) {
+  position: relative;
+  overflow: hidden;
+  padding-block: 12px;
+}
+.ft-story-copy:not(.ft-finish-panel) > .ft-narration-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-block: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+}
+.ft-narration-content {
+  flex-shrink: 0;
+  margin-block: auto;
+}
+
+.ft-narration-scroll::-webkit-scrollbar {
+  display: none;
+}
+.ft-story-copy.ft-more-above::before,
+.ft-story-copy.ft-more-below::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  height: 20px;
+  pointer-events: none;
+}
+
+.ft-illustration-page-label {
+  display: none;
+}

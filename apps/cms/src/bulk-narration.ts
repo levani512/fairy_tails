@@ -4,6 +4,7 @@ export type NarrationTarget = {
   label: string;
   text: string;
   audioId: string;
+  voiceId?: string;
 };
 
 export function narrationTargets(
@@ -31,7 +32,13 @@ export function narrationTargets(
       skipped.push(`${label}: no audio selected.`);
       return;
     }
-    targets.push({ id: String(page.id), label, text: n.text, audioId });
+    targets.push({
+      id: String(page.id),
+      label,
+      text: n.text,
+      audioId,
+      voiceId: n.voiceId ?? undefined,
+    });
   });
   return { targets, skipped };
 }
@@ -43,10 +50,11 @@ export function currentNarrationTarget(pages: any[], target: NarrationTarget) {
   if (
     index < 0 ||
     n?.text !== target.text ||
+    (n?.voiceId ?? undefined) !== target.voiceId ||
     narrationId(n?.narration) !== target.audioId
   )
     throw new Error(
-      'Page text or audio changed, or the page was removed. Run again for its current content.',
+      'Page text, voice or audio changed, or the page was removed. Run again for its current content.',
     );
   return index;
 }

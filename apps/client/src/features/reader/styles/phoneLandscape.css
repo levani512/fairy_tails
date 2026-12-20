@@ -1,0 +1,177 @@
+/* Phone landscape layout: title above artwork, controls on the right. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) {
+    --ft-phone-navigation-space: 72px;
+    --ft-phone-exit-top: 12px;
+    --ft-phone-exit-size: 40px;
+    --ft-phone-left: calc(var(--iphone_space) + max(0px, var(--ft-notch-left, 0px) - 16px));
+    --ft-phone-right: var(--ft-notch-right, 0px);
+    /* Leave 200px for the navigation (162px) and a readable text column.
+       Both the grid and the fixed header controls use this same art width. */
+    --ft-phone-art-width: min(
+      calc((100dvh - 64px - 2 * var(--iphone_space)) * 2752 / 1536),
+      calc(100dvw - var(--ft-phone-left) - var(--iphone_space) - 200px - var(--ft-phone-right))
+    );
+    --ft-phone-panel-left: calc(var(--ft-phone-left) + var(--ft-phone-art-width) + var(--iphone_space));
+    display: flex;
+    flex-direction: column;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-topbar {
+    order: 0;
+    flex-shrink: 0;
+    border-bottom: 0;
+    border-top: 0;
+    background: transparent;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-story-layout {
+    order: 1;
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-illustration-card {
+    /* The layout starts at 64px; center artwork below the Exit button instead. */
+    top: calc((var(--ft-phone-exit-top) + var(--ft-phone-exit-size) - 64px) / 2);
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-settings-panel {
+    top: calc(100% + 10px);
+    bottom: auto;
+    left: 0;
+    right: auto;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-brand {
+    position: absolute;
+    top: 0;
+    left: var(--ft-phone-left);
+    width: var(--ft-phone-art-width);
+    height: 64px;
+    margin: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-brand .ft-app-logo {
+    display: none;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-header-title {
+    width: auto;
+    max-width: calc(100% - 196px);
+    text-align: center;
+    font-size: 26px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls {
+    display: contents;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-settings-wrap {
+    position: fixed;
+    top: 12px;
+    left: calc(var(--ft-phone-left) + 49px);
+    right: auto;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls > .ft-play-button {
+    position: fixed;
+    top: 12px;
+    bottom: auto;
+    left: calc(var(--ft-phone-panel-left) - var(--iphone_space) - 40px);
+    right: auto;
+    margin-right: 0;
+    box-shadow: 0 3px 0 var(--ft-play-shadow);
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-utility-controls > .ft-play-button.ft-is-playing {
+    box-shadow: 0 3px 0 var(--ft-button-shadow);
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-topbar > .ft-page-controls {
+    position: fixed;
+    bottom: calc((var(--ft-phone-navigation-space) + 1px - 40px) / 2);
+    left: calc((100% + var(--ft-phone-panel-left) - var(--ft-phone-right)) / 2);
+    right: auto;
+    transform: translateX(-50%);
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy:not(.ft-finish-panel) {
+    top: calc(-64px - var(--iphone_space));
+    height: 100dvh;
+    align-self: start;
+    padding-inline: 12px calc(12px + var(--ft-phone-right));
+    padding-top: 12px;
+    padding-bottom: var(--ft-phone-navigation-space);
+    border-radius: 0;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-close-button {
+    position: fixed;
+    top: var(--ft-phone-exit-top);
+    width: var(--ft-phone-exit-size);
+    height: var(--ft-phone-exit-size);
+    left: var(--ft-phone-left);
+    right: auto;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-topbar .ft-page-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 40px;
+    line-height: 1;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-illustration-page-label {
+    display: none;
+    align-items: baseline;
+    gap: 3px;
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    z-index: 4;
+    padding: 1px 12px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 2px 6px rgb(60 66 57 / 10%);
+    pointer-events: none;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-sparkle-button {
+    display: none;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-story-copy.ft-finish-panel {
+    position: relative;
+    top: calc(-64px - var(--iphone_space));
+    align-self: start;
+    height: 100dvh;
+    width: calc(100% + var(--iphone_space));
+    margin-left: 0;
+    margin-right: calc(-1 * var(--iphone_space));
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    display: block;
+  }
+  .ft-story-reader:not(.ft-watch-reader) .ft-finish-panel .ft-finish-content {
+    position: absolute;
+    top: calc((var(--ft-visible-illustration-top, 73px) + var(--ft-visible-illustration-bottom, 100%)) / 2);
+    left: 12px;
+    width: calc(100% - 24px - var(--ft-phone-right));
+    height: auto;
+    transform: translateY(-50%);
+    padding: 16px clamp(0px, calc((100dvw - var(--ft-phone-panel-left) - var(--ft-phone-right) - 212px) / 2), 12px);
+    border: 0;
+    border-radius: 18px;
+    background: transparent;
+  }
+  .ft-story-reader .ft-finish-actions button {
+    padding-inline: 10px;
+    min-height: 48px;
+    padding-block: 8.4px;
+    font-size: 15.6px;
+  }
+  .ft-story-reader .ft-finish-actions button svg {
+    width: 26.4px;
+    height: 26.4px;
+    flex-shrink: 0;
+  }
+}
+.ft-story-copy.ft-more-above::before {
+  top: 0;
+  background: linear-gradient(to bottom, rgb(112 83 25 / 20%), transparent);
+}
+.ft-story-copy.ft-more-below::after {
+  bottom: 0;
+  background: linear-gradient(to top, rgb(112 83 25 / 20%), transparent);
+}

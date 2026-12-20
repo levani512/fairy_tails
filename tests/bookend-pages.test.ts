@@ -46,20 +46,38 @@ const doc = {
 };
 describe('story bookends', () => {
   it('uses the Cover Page image throughout delivery when Default Cover is empty', async () => {
-    const story = await toStory({ ...doc, defaultCover: null, coverPage: { illustration: image } }, {} as any, true);
+    const story = await toStory(
+      { ...doc, defaultCover: null, coverPage: { illustration: image } },
+      {} as any,
+      true,
+    );
     const translation = story.translations.en!;
     expect(translation.cover.id).toBe(image.id);
-    expect(translation.thumbnail.id).toBe(image.id);
-    expect(translation.manifest.cover.id).toBe(image.id);
+    expect(translation.thumbnail?.id).toBe(image.id);
+    expect(translation.manifest.cover?.id).toBe(image.id);
   });
 
   it('preserves an explicitly selected Default Cover', async () => {
-    const story = await toStory({ ...doc, coverPage: { illustration: { ...image, id: 'page-cover' } } }, {} as any, true);
+    const story = await toStory(
+      { ...doc, coverPage: { illustration: { ...image, id: 'page-cover' } } },
+      {} as any,
+      true,
+    );
     expect(story.translations.en!.cover.id).toBe(image.id);
   });
 
   it('explains when a video Cover Page still needs a cover image', async () => {
-    await expect(toStory({ ...doc, defaultCover: null, coverPage: { illustration: { ...image, mimeType: 'video/mp4' } } }, {} as any, true)).rejects.toThrow('Add a Default Cover image');
+    await expect(
+      toStory(
+        {
+          ...doc,
+          defaultCover: null,
+          coverPage: { illustration: { ...image, mimeType: 'video/mp4' } },
+        },
+        {} as any,
+        true,
+      ),
+    ).rejects.toThrow('Add a Default Cover image');
   });
 
   it('delivers quiz choices and the correct answer, and rejects invalid quiz content', async () => {
@@ -210,11 +228,54 @@ it('signs the story cover for delivery from a separate frontend origin', async (
   const story = await toStory(structuredClone(doc), {} as any);
   const manifest = story.translations.en!.manifest;
   const originalCoverURL = manifest.cover!.url;
-  const delivered = deliveryManifest(manifest, 'https://api.example.com/api/v1', () => 'test-ticket');
+  const delivered = deliveryManifest(
+    manifest,
+    'https://api.example.com/api/v1',
+    () => 'test-ticket',
+  );
   const url = new URL(delivered.cover!.url);
   expect(url.origin).toBe('https://api.example.com');
   expect(url.searchParams.get('story')).toBe(manifest.id);
   expect(url.searchParams.get('hash')).toBe(manifest.cover!.hash);
   expect(url.searchParams.get('ticket')).toBe('test-ticket');
   expect(manifest.cover!.url).toBe(originalCoverURL);
+});
+
+it('reports every failed page by language with media references and no server paths', async () => {
+  const mediaId = (id: number) => ({
+    text: 'Read me',
+    narration: id,
+    durationMs: 0,
+    timings: [],
+  });
+  const pages = [1, 2].map((id) => ({
+    ...doc.pages[0],
+    defaultNarration: mediaId(id),
+    translations: [{ ...mediaId(id + 2), language: 'es' }],
+  }));
+  const story = {
+    ...doc,
+    pages,
+    translations: [
+      { language: 'es', title: 'Cuento', description: 'Hola', cover: image },
+    ],
+  };
+  const payload = {
+    findByID: async ({ id }: { id: number }) => ({
+      id,
+      processing: 'error',
+      processingError: 'EACCES /private/uploads/test.wav',
+    }),
+  };
+  const result = await toStory(story, payload as never, true).catch(
+    (error) => error.message,
+  );
+  expect(result).toContain('Language en: Page 1');
+  expect(result).toContain(
+    'Page 2: Narration audio processing failed. Check Media record 2',
+  );
+  expect(result).toContain('Language es: Page 1');
+  expect(result).toContain('Media record 4');
+  expect(result).not.toContain('/private');
+  expect((await toStory(story, payload as never)).translations).toEqual({});
 });

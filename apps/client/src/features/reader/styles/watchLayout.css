@@ -1,0 +1,118 @@
+/* Watch mode gives the illustration the full stage, with controls to its right. */
+.ft-story-reader.ft-watch-reader {
+  display: block;
+  height: 100%;
+}
+.ft-watch-reader .ft-story-brand,
+.ft-watch-reader .ft-page-controls,
+.ft-watch-reader .ft-portrait-navigation {
+  display: none;
+}
+.ft-story-reader.ft-watch-reader .ft-topbar {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+.ft-watch-reader .ft-utility-controls {
+  display: contents;
+}
+.ft-watch-reader .ft-utility-controls > * {
+  pointer-events: auto;
+}
+.ft-watch-reader .ft-settings-wrap {
+  position: absolute;
+  top: var(--ft-visible-illustration-top, 6px);
+  right: 66px;
+}
+.ft-watch-reader .ft-close-button {
+  position: absolute;
+  top: var(--ft-visible-illustration-top, 6px);
+  right: 16px;
+}
+.ft-watch-reader .ft-settings-panel {
+  right: -50px;
+}
+.ft-story-reader.ft-watch-reader .ft-utility-controls .ft-play-button {
+  position: absolute;
+  top: 50%;
+  right: 22px;
+  width: 68px;
+  height: 68px;
+  margin: 0;
+  transform: translateY(-50%);
+}
+.ft-watch-reader .ft-play-button svg {
+  width: 32px;
+  height: 32px;
+}
+.ft-story-reader.ft-watch-reader .ft-story-layout.ft-watch-mode {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: 6px 104px 6px 14px;
+  gap: 0;
+}
+.ft-watch-reader .ft-watch-mode .ft-story-copy {
+  display: none;
+}
+
+.ft-watch-reader .ft-sparkle-button {
+  top: 24px;
+  right: 24px;
+}
+
+@media (min-width: 700px) and (min-height: 600px) {
+  .ft-story-reader.ft-watch-reader .ft-story-layout.ft-watch-mode {
+    padding: 6px 14px;
+  }
+  .ft-watch-reader .ft-settings-wrap {
+    top: 6px;
+    right: calc(
+      72.6px + var(--ft-preview-safe-top, env(safe-area-inset-top, 0px))
+    );
+  }
+  .ft-watch-reader .ft-close-button {
+    top: 6px;
+    right: calc(
+      6px + var(--ft-preview-safe-top, env(safe-area-inset-top, 0px))
+    );
+  }
+  .ft-story-reader.ft-watch-reader .ft-utility-controls .ft-icon-button {
+    width: 54.6px;
+    height: 54.6px;
+    border-radius: 18.2px;
+  }
+  .ft-watch-reader .ft-settings-wrap > .ft-icon-button svg {
+    width: 27.3px;
+    height: 27.3px;
+  }
+  .ft-watch-reader .ft-close-button svg {
+    width: 28.6px;
+    height: 28.6px;
+  }
+  .ft-watch-reader .ft-settings-panel {
+    top: 66.6px;
+    right: -66.6px;
+  }
+  .ft-story-reader.ft-watch-reader .ft-utility-controls .ft-play-button {
+    top: 6px;
+    bottom: auto;
+    left: auto;
+    right: calc(
+      139.2px + var(--ft-preview-safe-top, env(safe-area-inset-top, 0px))
+    );
+    width: 54.6px;
+    height: 54.6px;
+    transform: none;
+  }
+  .ft-watch-reader .ft-play-button svg {
+    width: 27.3px;
+    height: 27.3px;
+  }
+}

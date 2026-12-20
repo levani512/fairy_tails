@@ -1,6 +1,6 @@
 import { config as loadEnv } from 'dotenv';
 import { resolve } from 'node:path';
-import { processMedia } from './process';
+import { runPendingMedia } from './pending';
 import { isBackupPermissionFailure } from './original-backup';
 loadEnv({ path: resolve('../../apps/cms/.env') });
 process.chdir(resolve('../../apps/cms'));
@@ -15,16 +15,21 @@ let stopping = false;
 // Retry this specific, now-recoverable failure once per worker startup.
 // Other failures remain visible for diagnosis; do not retry in a tight loop.
 const failed = await payload.find({
-  collection: 'media', where: { processing: { equals: 'error' } },
-  pagination: false, depth: 0,
+  collection: 'media',
+  where: { processing: { equals: 'error' } },
+  pagination: false,
+  depth: 0,
 });
 for (const job of failed.docs) {
   if (!isBackupPermissionFailure(job.processingError)) continue;
   await payload.update({
-    collection: 'media', id: job.id,
+    collection: 'media',
+    id: job.id,
     data: { processing: 'pending', processingError: '' },
   });
-  console.log(`Retrying media ${job.id} after original backup permission failure`);
+  console.log(
+    `Retrying media ${job.id} after original backup permission failure`,
+  );
 }
 process.on('SIGINT', () => {
   stopping = true;
@@ -32,7 +37,7 @@ process.on('SIGINT', () => {
 process.on('SIGTERM', () => {
   stopping = true;
 });
-// Single worker by design. Production deployments need a leased distributed job queue.
+// Use one worker per persistent media disk. Claims also cover overlapping restarts.
 while (!stopping) {
   const jobs = await payload.find({
     collection: 'media',
@@ -41,16 +46,9 @@ while (!stopping) {
     depth: 0,
   });
   for (const job of jobs.docs) {
-    try {
-      await processMedia(payload, job, process.cwd());
-      console.log(`Processed media ${job.id}`);
-    } catch (e) {
-      await payload.update({
-        collection: 'media',
-        id: job.id,
-        data: { processing: 'error', processingError: String(e) },
-      });
-    }
+    if (stopping) break;
+    if (await runPendingMedia(payload, job.id, process.cwd()))
+      console.log('Processed media ' + job.id);
   }
   if (process.argv.includes('--once')) break;
   await new Promise((r) => setTimeout(r, 2000));

@@ -51,9 +51,8 @@ export async function validateIllustrationFile(data: Buffer, mime: string) {
         });
         child.once('close', (code) => {
           clearTimeout(timer);
-          code === 0
-            ? resolve(output)
-            : reject(new Error('Cannot read video dimensions.'));
+          if (code === 0) resolve(output);
+          else reject(new Error('Cannot read video dimensions.'));
         });
       });
       // The output stream describes the displayed frame after rotation metadata.

@@ -1,7 +1,7 @@
 import { Text, Icon } from './Storybook';
 import React from 'react';
 import { View, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
-import { Image } from 'expo-image';
+import { StoryThumbnail } from './StoryThumbnail';
 import type { Preview } from '../../../packages/shared/src/index';
 import { colors as c } from './theme';
 export function Button({
@@ -51,12 +51,41 @@ export function LoadingScreen() {
     </View>
   );
 }
+export function StoryLoadingScreen({
+  progress,
+  onCancel,
+}: {
+  progress?: number;
+  onCancel: () => void;
+}) {
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 18 }}>
+      <Text style={{ fontSize: 22, fontWeight: '800' }}>
+        {progress === undefined ? 'Opening story…' : `Getting your story ready… ${progress}%`}
+      </Text>
+      {progress === undefined ? (
+        <ActivityIndicator color={c.green} />
+      ) : (
+        <View
+          accessibilityRole="progressbar"
+          accessibilityLabel="Loading story"
+          accessibilityValue={{ min: 0, max: 100, now: progress }}
+          style={{ width: '70%', maxWidth: 360, backgroundColor: c.line, borderRadius: 8 }}
+        >
+          <View style={{ width: `${progress}%`, height: 12, backgroundColor: c.green, borderRadius: 8 }} />
+        </View>
+      )}
+      <Button quiet onPress={onCancel}>Back to stories</Button>
+    </View>
+  );
+}
 export function IconButton({
   label,
   icon,
   onPress,
   active = false,
   busy = false,
+  disabled = false,
   progress,
 }: {
   label: string;
@@ -64,14 +93,15 @@ export function IconButton({
   onPress: () => void;
   active?: boolean;
   busy?: boolean;
+  disabled?: boolean;
   progress?: number;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ busy, disabled: busy }}
-      disabled={busy}
+      accessibilityState={{ busy, disabled: busy || disabled }}
+      disabled={busy || disabled}
       onPress={onPress}
       style={({ pressed }) => ({
         width: 44,
@@ -178,10 +208,9 @@ export function StoryCard({
         accessibilityLabel={`Read ${story.title}`}
         onPress={onPress}
       >
-        <Image
-          source={(story.thumbnail ?? story.cover).url}
+        <StoryThumbnail
+          story={story}
           style={{ width: '100%', aspectRatio: 1.65, borderRadius: 16 }}
-          contentFit="cover"
         />
         {story.access === 'premium' && (
           <View

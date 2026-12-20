@@ -1,11 +1,9 @@
 import { useReaderSettings } from './reader-settings';
 import { useReaderDimensions } from './ReaderSafeArea';
 import { StoryDesign, QuizDesign } from './StoryDesign';
-import { colors as c } from './theme';
 import { Text, Paper, Icon } from './Storybook';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  AppState,
   Platform,
   Pressable,
   ScrollView,
@@ -21,15 +19,12 @@ import type {
 } from '../../../packages/shared/src/index';
 import { Music } from './Music';
 import { readerLayout } from './reader-layout';
-import { shuffleQuizAnswers } from './quiz-order';
 import { QuizConfetti } from './QuizConfetti';
-import type { QuizAttempt } from '../../../packages/shared/src/family';
-import { quizChild, recordAttempt } from './family-store';
-import { randomUUID } from './uuid';
 import { quizResultMessage } from './quiz-result';
-import { api } from './api';
-import { assetStore } from './storageAdapter';
-import type { Preview } from '../../../packages/shared/src/index';
+import { styles } from './features/quiz/styles';
+import { quizFeedback } from './features/quiz/navigation';
+import { useQuizSession } from './features/quiz/useQuizSession';
+import { useQuizThumbnail } from './features/quiz/useQuizThumbnail';
 
 export function StoryQuiz({
   title,
@@ -54,27 +49,9 @@ export function StoryQuiz({
   storyId: string;
   language: Language;
 }) {
-  const [thumbnailUrl, setThumbnailUrl] = useState<string>();
-  useEffect(() => {
-    let active = true;
-    setThumbnailUrl(undefined);
-    void api.get<Preview>(`/stories/${encodeURIComponent(storyId)}/preview`, { language })
-      .then(async (preview) => {
-        const url = await assetStore.resolve(preview.thumbnail ?? preview.cover);
-        if (active) setThumbnailUrl(url);
-      })
-      .catch(() => { /* The downloaded cover remains available offline. */ });
-    return () => { active = false; };
-  }, [storyId, language]);
+  const thumbnailUrl = useQuizThumbnail(storyId, language);
   const { width, height } = useReaderDimensions();
   const layout = readerLayout(width, height, aspect);
-  const [index, setIndex] = useState(0);
-  const [shuffledQuestions, setShuffledQuestions] = useState(() =>
-    shuffleQuizAnswers(questions),
-  );
-  const [selected, setSelected] = useState<number | null>(null);
-  const [feedback, setFeedback] = useState<'correct' | 'wrong' | null>(null);
-  const [score, setScore] = useState(0);
   const {
     settings: readerSettings,
     ready: settingsReady,
@@ -84,148 +61,55 @@ export function StoryQuiz({
     ? readerSettings.backgroundMusic
     : musicEnabled;
   const quizSound = settingsReady ? readerSettings.soundEffects : soundEnabled;
-  const childAtStart = useRef<ReturnType<typeof quizChild> | null>(null);
-  const responses = useRef<QuizAttempt['answers']>([]);
-  const attemptId = useRef(randomUUID());
-  const savedAttempt = useRef(false);
-  const [saveNotice, setSaveNotice] = useState('');
-  useEffect(() => {
-    childAtStart.current ??= quizChild();
-  }, []);
-  const [appPaused, setAppPaused] = useState(
-    AppState.currentState !== 'active',
-  );
   const [questionBottom, setQuestionBottom] = useState(0);
   const [answersHeight, setAnswersHeight] = useState(0);
-  const locked = useRef(false),
-    exited = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const correctSound = useAudioPlayer(require('../assets/quiz-correct.wav'));
   const wrongSound = useAudioPlayer(require('../assets/quiz-wrong.wav'));
   const winSound = useAudioPlayer(require('../assets/quiz-win.wav'));
-  const finished = index === questions.length,
-    question = shuffledQuestions[index];
-  const openEnded = !finished && question.answers.length === 0;
-  const scoredCount = questions.filter((q) => q.answers.length > 0).length;
-  useEffect(() => {
-    if (!finished || savedAttempt.current) return;
-    savedAttempt.current = true;
-    const answers = [...responses.current],
-      id = attemptId.current;
-    void (async () => {
-      const selectedChild = await (childAtStart.current ?? quizChild());
-      if (!selectedChild.child) {
-        setSaveNotice(
-          'Choose a child profile in Parental Center to track future quizzes.',
-        );
-        return;
-      }
-      await recordAttempt(selectedChild.owner, {
-        id,
-        childId: selectedChild.child.id,
-        storyId,
-        storyTitle: title,
-        language,
-        completedAt: new Date().toISOString(),
-        answers,
-      });
-      setSaveNotice(`Progress saved for ${selectedChild.child.name}.`);
-    })().catch(() => {
-      setSaveNotice('Progress could not be saved on this device.');
-    });
-  }, [finished, storyId, title, language]);
-  useEffect(() => {
-    if (!finished || !quizSound) return;
-    let active = true;
-    void winSound
-      .seekTo(0)
-      .then(() => {
-        if (active && !exited.current) winSound.play();
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-      winSound.pause();
-    };
-  }, [finished, quizSound, winSound]);
-  useEffect(() => {
-    exited.current = false;
-    return () => {
-      exited.current = true;
-      clearTimeout(timer.current);
-    };
-  }, []);
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      setAppPaused(state !== 'active');
-      if (state !== 'active') {
-        correctSound.pause();
-        wrongSound.pause();
-        winSound.pause();
-      }
-    });
-    return () => subscription.remove();
-  }, [correctSound, wrongSound, winSound]);
-  const exit = () => {
-    exited.current = true;
-    locked.current = true;
-    clearTimeout(timer.current);
-    correctSound.pause();
-    wrongSound.pause();
-    winSound.pause();
-    onHome();
-  };
-  const next = () => {
-    if (locked.current || finished) return;
-    if (openEnded) {
-      responses.current[index] = { question: question.question };
-      setIndex((i) => i + 1);
-      setSelected(null);
-      scroll.current?.scrollTo({ y: 0, animated: false });
-      return;
-    }
-    if (selected === null) return;
-    locked.current = true;
-    const correct = selected === question.correctAnswer;
-    responses.current[index] = {
-      question: question.question,
-      selected: question.answers[selected],
-      correct,
-    };
-    setFeedback(correct ? 'correct' : 'wrong');
-    if (correct) setScore((s) => s + 1);
-    if (quizSound) {
-      const player = correct ? correctSound : wrongSound;
-      void player
-        .seekTo(0)
-        .then(() => {
-          if (!exited.current) player.play();
-        })
-        .catch(() => {});
-    }
-    timer.current = setTimeout(() => {
-      setIndex((i) => i + 1);
-      setSelected(null);
-      setFeedback(null);
-      locked.current = false;
-      scroll.current?.scrollTo({ y: 0, animated: false });
-    }, 1500);
-  };
+
+  const {
+    index,
+    question,
+    selected,
+    feedback,
+    finished,
+    score,
+    scoredCount,
+    saveNotice,
+    nextDisabled,
+    nextLabel,
+    appPaused,
+    openEnded,
+    exit,
+    next,
+    retry,
+    selectAnswer,
+  } = useQuizSession({
+    title,
+    questions,
+    onHome,
+    storyId,
+    language,
+    quizSound,
+    correctSound,
+    wrongSound,
+    winSound,
+    resetScroll: () => scroll.current?.scrollTo({ y: 0, animated: false }),
+  });
   const frameWidth = layout.wide ? layout.imageWidth : width;
   const frameHeight = layout.wide
     ? layout.imageHeight
     : Math.max(120, Math.min(frameWidth / aspect, height - 184));
-  const nextDisabled = (!openEnded && selected === null) || !!feedback;
   const tabletNext = !finished && (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Next ➜"
+      accessibilityLabel={nextLabel}
       disabled={nextDisabled}
       onPress={next}
       style={[styles.button, styles.next, nextDisabled && styles.nextDisabled]}
     >
-      <Text style={[styles.buttonText, { fontSize: 24 }]}>Next →</Text>
+      <Text style={[styles.buttonText, { fontSize: 24 }]}>{nextLabel} →</Text>
     </Pressable>
   );
   const button = (label: string, onPress: () => void, disabled = false) => (
@@ -282,22 +166,11 @@ export function StoryQuiz({
               scoredCount={scoredCount}
               notice={saveNotice}
               nextDisabled={nextDisabled}
-              onSelect={(value) => {
-                if (!locked.current && !finished) setSelected(value);
-              }}
+              nextLabel={nextLabel}
+
+              onSelect={selectAnswer}
               onNext={next}
-              onRetry={() => {
-                locked.current = false;
-                responses.current = [];
-                attemptId.current = randomUUID();
-                savedAttempt.current = false;
-                setSaveNotice('');
-                setShuffledQuestions(shuffleQuizAnswers(questions));
-                setIndex(0);
-                setScore(0);
-                setSelected(null);
-                setFeedback(null);
-              }}
+              onRetry={retry}
             />
           </>
         )}
@@ -423,31 +296,33 @@ export function StoryQuiz({
                   gap: 20,
                 }}
               >
-                <Text accessibilityRole="header" style={[styles.question, { fontSize: 32, marginBottom: 24, color: '#4f873d' }]}>
+                <Text
+                  accessibilityRole="header"
+                  style={[
+                    styles.question,
+                    { fontSize: 32, marginBottom: 24, color: '#4f873d' },
+                  ]}
+                >
                   Quiz complete!
                 </Text>
-                <Text style={styles.question}>{quizResultMessage(score, scoredCount)}</Text>
-                <Text accessibilityRole="alert" style={[styles.question, { marginTop: 18 }]}>
+                <Text style={styles.question}>
+                  {quizResultMessage(score, scoredCount)}
+                </Text>
+                <Text
+                  accessibilityRole="alert"
+                  style={[styles.question, { marginTop: 18 }]}
+                >
                   {scoredCount > 0
-                    ? `You got ${score} out of ${scoredCount} correct.`
+                    ? `You got ${score} out of ${scoredCount} ${scoredCount < questions.length ? 'scored questions ' : ''}correct.`
                     : 'You’ve explored every question!'}
                 </Text>
                 {!!saveNotice && (
-                  <Text style={[styles.caption, { marginTop: 32 }]}>{saveNotice}</Text>
+                  <Text style={[styles.caption, { marginTop: 32 }]}>
+                    {saveNotice}
+                  </Text>
                 )}
                 <View style={{ width: '30%' }}>
-                  {button('Try again', () => {
-                    locked.current = false;
-                    responses.current = [];
-                    attemptId.current = randomUUID();
-                    savedAttempt.current = false;
-                    setSaveNotice('');
-                    setShuffledQuestions(shuffleQuizAnswers(questions));
-                    setIndex(0);
-                    setScore(0);
-                    setSelected(null);
-                    setFeedback(null);
-                  })}
+                  {button('Try again', retry)}
                 </View>
               </View>
             ) : openEnded ? (
@@ -462,7 +337,7 @@ export function StoryQuiz({
                   accessibilityRole="header"
                   style={[styles.question, layout.compact && { fontSize: 20 }]}
                 >
-                  {question.question}
+                  Talk about it · {question.question}
                 </Text>
               </View>
             ) : (
@@ -502,13 +377,13 @@ export function StoryQuiz({
                         disabled: !!feedback,
                       }}
                       disabled={!!feedback}
-                      onPress={() => setSelected(i)}
+                      onPress={() => selectAnswer(i)}
                       style={[
                         styles.answer,
                         layout.compact && { padding: 10 },
                         selected === i && styles.selected,
-                        selected === i &&
-                          feedback === 'correct' &&
+                        question.correctAnswer === i &&
+                          feedback &&
                           styles.correct,
                         selected === i && feedback === 'wrong' && styles.wrong,
                       ]}
@@ -522,9 +397,7 @@ export function StoryQuiz({
                 {feedback && (
                   <View accessibilityRole="alert">
                     <Text style={styles.caption}>
-                      {feedback === 'correct'
-                        ? 'Correct!'
-                        : 'Not quite — let’s try the next one.'}
+                      {quizFeedback(feedback, question)}
                     </Text>
                     {!!question.explanation && (
                       <Text style={styles.caption}>{question.explanation}</Text>
@@ -593,14 +466,13 @@ export function StoryQuiz({
               {!finished && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Next ➜"
-                  disabled={(!openEnded && selected === null) || !!feedback}
+                  accessibilityLabel={nextLabel}
+                  disabled={nextDisabled}
                   onPress={next}
                   style={[
                     styles.button,
                     styles.next,
-                    ((!openEnded && selected === null) || !!feedback) &&
-                      styles.nextDisabled,
+                    nextDisabled && styles.nextDisabled,
                   ]}
                 >
                   <Text
@@ -609,7 +481,7 @@ export function StoryQuiz({
                       { fontSize: layout.compact ? 20 : 24 },
                     ]}
                   >
-                    Next →
+                    {nextLabel} →
                   </Text>
                 </Pressable>
               )}
@@ -620,156 +492,3 @@ export function StoryQuiz({
     </View>
   );
 }
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: c.paper, justifyContent: 'center' },
-  row: { flexDirection: 'row', paddingHorizontal: 8, gap: 8 },
-  tabletHeader: {
-    height: 88,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    gap: 12,
-    backgroundColor: '#FFF9EF99',
-  },
-  tabletIdentity: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  tabletThumbnail: { width: 64, height: 46, borderRadius: 10 },
-  tabletTitle: { flex: 1, color: '#654524', fontSize: 16, fontWeight: '800' },
-  tabletProgress: {
-    flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  tabletFooter: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    minHeight: 96,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 20,
-    paddingTop: 12,
-  },
-  frame: {
-    backgroundColor: '#FFFFFF',
-    overflow: 'hidden',
-    borderRadius: 12,
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-  content: { padding: 24, gap: 16, flexGrow: 1 },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginBottom: -8,
-  },
-  storyCard: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 20,
-    paddingVertical: 20,
-    paddingHorizontal: 16,
-  },
-  thumbnail: {
-    width: '100%',
-    maxWidth: 280,
-    aspectRatio: 1.5,
-    borderRadius: 22,
-  },
-  storyTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#654524',
-    textAlign: 'center',
-    maxWidth: 280,
-  },
-  progress: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 10,
-    maxWidth: 240,
-    paddingVertical: 4,
-  },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#F3DFC2' },
-  currentDot: { backgroundColor: '#EF9C23' },
-  completedDot: { backgroundColor: '#DDB67F' },
-  close: {
-    alignSelf: 'flex-end',
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: '#80572D',
-    marginRight: 12,
-    marginTop: 8,
-  },
-  closeText: { color: '#80572D', fontSize: 34, lineHeight: 36 },
-  next: { width: '85%', maxWidth: 250, minHeight: 56, borderRadius: 30 },
-  nextDisabled: { backgroundColor: '#F9D4A3' },
-  counter: {
-    transform: [{ translateX: -8 }, { translateY: 8 }],
-    fontSize: 16,
-    lineHeight: 21,
-    fontWeight: '800',
-    color: '#654524',
-  },
-  question: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#654524',
-    textAlign: 'center',
-  },
-  caption: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#654524',
-    textAlign: 'center',
-  },
-  answers: { gap: 16, width: '56%', alignSelf: 'center' },
-  answer: {
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: c.line,
-    boxShadow: '0px 2px 3px #62421D12',
-    backgroundColor: '#FFFFFF',
-  },
-  selected: { borderColor: '#A86C37', backgroundColor: '#FFE4BE' },
-  correct: { borderColor: '#218445', backgroundColor: '#A9E6B8' },
-  wrong: { borderColor: '#BE4141', backgroundColor: '#F5B3B3' },
-  answerText: { fontSize: 18, lineHeight: 26, color: '#543D26' },
-  controls: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: '#FFF9EF99',
-    alignItems: 'center',
-    paddingBottom: 12,
-  },
-  button: {
-    minHeight: 48,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 24,
-    backgroundColor: c.orangeLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  buttonText: {
-    color: '#654524',
-    fontWeight: '800',
-    fontSize: 17,
-    textAlign: 'center',
-  },
-  disabled: { opacity: 0.45 },
-});

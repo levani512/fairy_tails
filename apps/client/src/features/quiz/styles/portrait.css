@@ -1,0 +1,144 @@
+/* Portrait: a simple thumbnail header and a separate Next button area. */
+@media (orientation: portrait) {
+  [data-reader-safe-area='true'][data-illustration-safe='true']:has(.ft-quiz-reader) {
+    --ft-reader-header-background: var(--ft-quiz-paper);
+    background-color: var(--ft-quiz-paper);
+  }
+  .fq-layout {
+    --fq-phone-footer-height: clamp(120px, 22dvh, 190px);
+    --fq-phone-top: 18px;
+    grid-template-rows: 84px minmax(0, 1fr) var(--fq-phone-footer-height);
+    padding: var(--fq-phone-top) 16px 0;
+    gap: 12px;
+  }
+  .fq-sidebar {
+    grid-template-columns: 84px minmax(0, 1fr);
+    margin: 0 90px 0 32px;
+    padding: 0;
+    gap: 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    align-items: center;
+  }
+  .fq-story-title {
+    border: 0;
+    padding: 0;
+    font-size: 18px;
+  }
+  .fq-cover {
+    width: 84px;
+    height: 64px;
+  }
+  .fq-panel-close {
+    top: calc(var(--fq-phone-top) + var(--ft-preview-safe-top, env(safe-area-inset-top, 0px)) + 19px);
+    left: auto;
+    right: 48px;
+    width: 46px;
+    height: 46px;
+  }
+  .fq-content {
+    padding: 32px 0 8px;
+    gap: 14px;
+    overflow-y: auto;
+    justify-content: flex-start;
+  }
+  .fq-content h1 {
+    font-size: 24px;
+    margin-bottom: 20px;
+  }
+  .fq-answers {
+    gap: 20px;
+    transform: none;
+    margin-block: auto;
+  }
+  .fq-content:not(.fq-open-question) h1 { margin-bottom: 0; }
+  .fq-content.fq-open-question {
+    justify-content: safe center;
+    padding-block: 20px;
+  }
+  .fq-answers button { min-height: 52px; padding: 8px 12px; }
+  .fq-sidebar .fq-next {
+    top: calc(100% - (var(--fq-phone-footer-height) + 12px) / 2);
+    bottom: auto;
+    transform: translate(-50%, -50%);
+  }
+  .fq-sidebar .fq-next:hover:not(:disabled) {
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) {
+  .fq-result { width: 84%; }
+  .fq-result .fq-kicker { font-size: clamp(36px, 5vw, 48px); }
+  .fq-result h1 {
+    font-size: clamp(38px, 5.4vw, 52px);
+    line-height: 1.15;
+  }
+  .fq-result .fq-result-score { font-size: 26px; }
+  .fq-result .fq-result-score strong { font-size: 30px; }
+  .fq-result .fq-progress-note { font-size: 20px; }
+  .fq-area > .fq-dots-mobile {
+    gap: 16px;
+    padding-bottom: 32px;
+  }
+  .fq-area > .fq-dots-mobile span {
+    width: 18px;
+    height: 18px;
+  }
+  .fq-layout {
+    --fq-phone-footer-height: clamp(180px, 22dvh, 260px);
+    grid-template-rows: 112px minmax(0, 1fr) var(--fq-phone-footer-height);
+  }
+  .fq-sidebar {
+    grid-template-columns: 128px minmax(0, 1fr);
+    margin-left: 32px;
+    margin-right: 110px;
+    gap: 20px;
+  }
+  .fq-cover { width: 128px; height: 96px; }
+  .fq-story-title { font-size: 26px; }
+  .fq-panel-close {
+    top: calc(var(--fq-phone-top) + var(--ft-preview-safe-top, env(safe-area-inset-top, 0px)) + 25px);
+    right: 48px;
+    width: 62px;
+    height: 62px;
+  }
+  .fq-panel-close svg { width: 31px; height: 31px; }
+  .fq-content { gap: 0; padding-bottom: 8px; }
+  .fq-content h1 { font-size: clamp(34px, 4.36vw, 42px); }
+  .fq-answers button { font-size: 23px; }
+  .fq-sidebar .fq-next {
+    width: min(calc(100% - 48px), 300px);
+    height: 67px;
+    font-size: 20px;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 699px) and (max-height: 710px) {
+  .fq-layout {
+    --fq-phone-top: 10px;
+    --fq-phone-footer-height: clamp(80px, 14dvh, 98px);
+    grid-template-rows: 64px minmax(0, 1fr) var(--fq-phone-footer-height);
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  .fq-sidebar {
+    grid-template-columns: 60px minmax(0, 1fr);
+    margin-inline: 10px 62px;
+    gap: 10px;
+  }
+  .fq-cover { width: 60px; height: 48px; }
+  .fq-story-title { font-size: 16px; }
+  .fq-panel-close {
+    top: calc(var(--fq-phone-top) + var(--ft-preview-safe-top, env(safe-area-inset-top, 0px)) + 9px);
+    right: 22px;
+  }
+  .fq-content { width: 90%; padding: 16px 0 6px; gap: 12px; }
+  .fq-content h1 { font-size: 21px; }
+  .fq-answers { gap: 10px; }
+  .fq-answers button { min-height: 44px; padding: 6px 10px; font-size: 15px; gap: 8px; }
+  .fq-answers .fq-answer-letter { width: 28px; height: 28px; }
+  .fq-area > .fq-dots-mobile { padding: 10px 12px 14px; }
+}

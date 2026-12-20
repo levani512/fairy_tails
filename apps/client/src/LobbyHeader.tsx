@@ -8,6 +8,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { StoryThumbnail } from './StoryThumbnail';
 import type {
   Language,
   Preview,
@@ -16,7 +17,9 @@ import type {
   Character,
 } from '../../../packages/shared/src/index';
 import type { Guest } from './storage';
-import { ageGroups } from './lobby';
+import { Pill } from './features/lobby/Pill';
+import { LobbyFilters } from './features/lobby/LobbyFilters';
+import { continueReading } from './lobby';
 import { colors as c } from './theme';
 import { api } from './api';
 import type { Manifest } from '../../../packages/shared/src/index';
@@ -30,8 +33,10 @@ function ReadingProgress({
   page: number;
   language: Language;
 }) {
-  const [count, setCount] = useState<number>();
+  const [legacyCount, setCount] = useState<number>();
+  const count = story.pageCount ?? legacyCount;
   useEffect(() => {
+    if (story.pageCount !== undefined) return;
     const controller = new AbortController();
     setCount(undefined);
     api
@@ -45,7 +50,7 @@ function ReadingProgress({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [story.id, story.updatedAt, language]);
+  }, [story.id, story.updatedAt, story.pageCount, language]);
   const percent = count
     ? Math.min(100, Math.round((page / Math.max(1, count - 1)) * 100))
     : undefined;
@@ -80,50 +85,13 @@ function ReadingProgress({
   );
 }
 
-export function Pill({
-  children,
-  active = false,
-  onPress,
-  label,
-}: {
-  children: React.ReactNode;
-  active?: boolean;
-  onPress: () => void;
-  label?: string;
-}) {
-  const phone = useWindowDimensions().width < 600;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        l.pill,
-        { minWidth: phone ? 42 : 80 },
-        active && l.active,
-        { opacity: pressed ? 0.7 : 1 },
-      ]}
-    >
-      <Text
-        numberOfLines={1}
-        style={[
-          l.pillText,
-          { fontSize: phone ? 14 : 17 },
-          active && { color: '#FFF' },
-        ]}
-      >
-        {children}
-      </Text>
-    </Pressable>
-  );
-}
 export function LobbyHeader({
   language,
   setLanguage,
   favorites,
   toggleFavorites,
   openParents,
+  openTags,
   age,
   setAge,
   selectedTags,
@@ -131,7 +99,6 @@ export function LobbyHeader({
   category,
   setCategory,
   categories,
-  characters,
   selectedCharacters,
   setCharacters,
   tags,
@@ -144,6 +111,7 @@ export function LobbyHeader({
   setLanguage: (l: Language) => void;
   favorites: boolean;
   toggleFavorites: () => void;
+  openTags: () => void;
   openParents: () => void;
   age: string;
   setAge: (a: string) => void;
@@ -151,7 +119,6 @@ export function LobbyHeader({
   setTags: (t: string[]) => void;
   category: string;
   categories: Category[];
-  characters: Character[];
   selectedCharacters: string[];
   setCharacters: (ids: string[]) => void;
   setCategory: (c: string) => void;
@@ -161,27 +128,18 @@ export function LobbyHeader({
   child?: { name: string; icon: string };
   onResume: (s: Preview) => void;
 }) {
-  const { width } = useWindowDimensions();
-  const phone = width < 600;
-  const [languagesOpen, setLanguagesOpen] = useState(false),
-    [moreTags, setMoreTags] = useState(false);
-  const topics = tags.filter((t) => t.active);
-  const unfinished = stories.filter(
-    (s) =>
-      guest?.progress[`${s.id}:${language}`] !== undefined &&
-      !guest?.completed.includes(s.id),
-  );
+  const { width, height } = useWindowDimensions();
+  const compact = width > height && height <= 520;
+  const phone = width < 600 || compact;
+  const [languagesOpen, setLanguagesOpen] = useState(false);
+  const story = continueReading(stories, guest, language);
   const filtered =
     !!category || selectedTags.length > 0 || selectedCharacters.length > 0;
-  const toggleTag = (id: string) =>
-    setTags(
-      selectedTags.includes(id)
-        ? selectedTags.filter((t) => t !== id)
-        : [...selectedTags, id],
-    );
   return (
     <View>
-      <View style={[l.header, { marginBottom: phone ? 24 : 30 }]}>
+      <View
+        style={[l.header, { marginBottom: compact ? 10 : phone ? 24 : 30 }]}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="All stories home"
@@ -249,88 +207,18 @@ export function LobbyHeader({
           ))}
         </View>
       )}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginBottom: 18 }}
-        contentContainerStyle={{ gap: 10, flexGrow: 1 }}
-      >
-        {[{ id: '', name: 'All Stories' }, ...categories].map(
-          ({ id, name }) => (
-            <View key={id} style={!phone && { flex: 1 }}>
-              <Pill active={category === id} onPress={() => setCategory(id)}>
-                {name}
-              </Pill>
-            </View>
-          ),
-        )}
-      </ScrollView>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          marginBottom: 12,
-        }}
-      >
-        <Text style={l.label}>Age:</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8 }}
-        >
-          {ageGroups.map((a) => (
-            <Pill key={a} active={a === age} onPress={() => setAge(a)}>
-              {a || 'All'}
-            </Pill>
-          ))}
-        </ScrollView>
-      </View>
-      {topics.length > 0 && (
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            marginBottom: 12,
-          }}
-        >
-          <Icon name="tag" size={22} />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8 }}
-          >
-            {topics.slice(0, 3).map((t) => (
-              <Pill
-                key={t.id}
-                active={selectedTags.includes(t.id)}
-                onPress={() => toggleTag(t.id)}
-              >
-                {t.labels[language] ?? t.labels.en ?? t.id}
-              </Pill>
-            ))}
-            {topics.length > 3 && (
-              <Pill active={moreTags} onPress={() => setMoreTags(!moreTags)}>
-                More {moreTags ? '⌃' : '⌄'}
-              </Pill>
-            )}
-          </ScrollView>
-        </View>
-      )}
-      {moreTags && (
-        <View style={[l.wrap, { marginBottom: 12 }]}>
-          {topics.slice(3).map((t) => (
-            <Pill
-              key={t.id}
-              active={selectedTags.includes(t.id)}
-              onPress={() => toggleTag(t.id)}
-            >
-              {t.labels[language] ?? t.labels.en ?? t.id}
-            </Pill>
-          ))}
-        </View>
-      )}
+      <LobbyFilters
+        openTags={openTags}
+        language={language}
+        category={category}
+        setCategory={setCategory}
+        categories={categories}
+        age={age}
+        setAge={setAge}
+        selectedTags={selectedTags}
+        setTags={setTags}
+        tags={tags}
+      />
       {!!(filtered || age) && (
         <Pressable
           accessibilityRole="button"
@@ -351,54 +239,54 @@ export function LobbyHeader({
           }}
         >
           <Text style={{ color: c.green, fontWeight: '600' }}>
-            Reset filters ×
+            Clear filters ×
           </Text>
         </Pressable>
       )}
-      {!favorites && !filtered && unfinished.length > 0 && (
+      {!favorites && !filtered && story && (
         <View style={{ marginTop: 20, marginBottom: 12 }}>
           <Text style={l.heading}>Continue Reading</Text>
-          {unfinished.slice(-1).map((story) => (
-            <Pressable
-              key={story.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Continue reading ${story.title}`}
-              onPress={() => onResume(story)}
-              style={l.resume}
-            >
-              <Image
-                source={(story.thumbnail ?? story.cover).url}
-                contentFit="cover"
-                style={{
-                  width: phone ? 92 : 180,
-                  aspectRatio: 1.65,
-                  borderRadius: 14,
-                }}
+          <Pressable
+            key={story.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Continue reading ${story.title}`}
+            onPress={() => onResume(story)}
+            style={l.resume}
+          >
+            <StoryThumbnail
+              story={story}
+              style={{
+                width: phone ? 92 : 180,
+                aspectRatio: 1.65,
+                borderRadius: 14,
+              }}
+            />
+            <View style={{ flex: 1, gap: 8 }}>
+              <Text
+                numberOfLines={2}
+                style={[l.storyTitle, { fontSize: phone ? 17 : 24 }]}
+              >
+                {story.title}
+              </Text>
+              <ReadingProgress
+                story={story}
+                page={guest?.progress[`${story.id}:${language}`] ?? 0}
+                language={language}
               />
-              <View style={{ flex: 1, gap: 8 }}>
-                <Text
-                  numberOfLines={2}
-                  style={[l.storyTitle, { fontSize: phone ? 17 : 24 }]}
-                >
-                  {story.title}
-                </Text>
-                <ReadingProgress
-                  story={story}
-                  page={guest?.progress[`${story.id}:${language}`] ?? 0}
-                  language={language}
-                />
-              </View>
-              <View style={l.play}>
-                <Icon name="play" size={23} color="#FFF9EF" filled />
-              </View>
-            </Pressable>
-          ))}
+            </View>
+            <View style={l.play}>
+              <Icon name="play" size={23} color="#FFF9EF" filled />
+            </View>
+          </Pressable>
         </View>
       )}
       <Text
         style={[
           l.heading,
-          { marginTop: 22, paddingRight: filtered || age ? 108 : 0 },
+          {
+            marginTop: compact ? 8 : 22,
+            paddingRight: filtered || age ? 108 : 0,
+          },
         ]}
       >
         {favorites
@@ -500,30 +388,13 @@ export const l = StyleSheet.create({
     flexWrap: 'wrap',
   },
   logo: { fontWeight: '800', color: '#DC721D', letterSpacing: -1.2 },
-  pill: {
-    minHeight: 44,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: c.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFAEF99',
-  },
-  active: {
-    backgroundColor: c.green,
-    borderColor: '#6E8B48',
-    boxShadow: 'inset 0px 2px 5px #FFFFFF24',
-  },
-  pillText: { fontSize: 14, fontWeight: '600', color: c.ink },
   heart: {
     minWidth: 44,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { fontSize: 17, fontWeight: '700', color: c.ink },
+
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   heading: {
     fontSize: 26,

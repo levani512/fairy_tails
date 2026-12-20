@@ -1,4 +1,19 @@
 import type { Timing } from '../../shared/src/index';
+
+export function playbackPause(
+  state: { manual: boolean; inactive: boolean },
+  event: 'toggle' | 'replay' | 'background' | 'foreground',
+) {
+  switch (event) {
+    case 'toggle':
+      return { ...state, manual: !state.manual };
+    case 'replay':
+      return { ...state, manual: false };
+    case 'background':
+    case 'foreground':
+      return { ...state, inactive: event === 'background' };
+  }
+}
 export function activeWord(timings: Timing[], positionMs: number): number {
   let lo = 0,
     hi = timings.length - 1;

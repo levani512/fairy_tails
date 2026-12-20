@@ -1,0 +1,152 @@
+/* The route already protects the physical notch. Keep the player inside it. */
+.ft-story-app {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: clip;
+}
+.ft-reader-shell {
+  height: 100%;
+}
+.ft-illustration-surface > .ft-media {
+  position: absolute;
+  inset: 0;
+}
+.ft-media > div {
+  width: 100%;
+  height: 100%;
+}
+.ft-story-text {
+  white-space: pre-wrap;
+}
+.ft-story-text mark {
+  background: #f6d58c;
+  color: #263f36;
+  border-radius: 3px;
+}
+.ft-ending-actions {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+}
+.ft-ending-actions button {
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 999px;
+  color: white;
+  background: #eb6f4e;
+  box-shadow: 0 4px 0 var(--ft-button-shadow);
+  font-weight: 800;
+}
+.ft-ending-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ft-playback-note {
+  font: 12px/1.5 system-ui;
+  color: #a84b37;
+  margin-top: 12px;
+}
+.ft-rotate {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  text-align: center;
+  padding: 24px;
+  background: var(--ft-paper);
+  z-index: 20;
+  gap: 16px;
+}
+.ft-rotate h1 {
+  font:
+    bold 28px Georgia,
+    serif;
+}
+.ft-rotate button {
+  justify-self: center;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 16px;
+  background: #f4a339;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-reader-shell {
+    height: 100%;
+  }
+}
+@media (max-width: 900px) {
+  .ft-story-header-title {
+    max-width: 150px;
+  }
+  .ft-page-controls {
+    gap: 8px;
+  }
+}
+
+/* Reader preferences retained from the live player. */
+.ft-story-copy:not(.ft-finish-panel):not(.ft-quiz-sidebar) {
+  padding-block: clamp(25px, 4.1vh, 42px);
+}
+.ft-story-copy:not(.ft-finish-panel):not(.ft-quiz-sidebar) > div {
+  flex-shrink: 0;
+  margin-block: auto;
+}
+.ft-story-text {
+  font-size: clamp(22px, 2.1vw, 26px);
+  text-align: center;
+}
+.ft-large-text .ft-story-text {
+  font-size: clamp(26px, 2.5vw, 30px);
+}
+.ft-finish-panel {
+  overflow-y: auto;
+}
+.ft-story-reader .ft-story-copy.ft-finish-panel {
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  box-shadow: none;
+  height: auto;
+  width: 100%;
+  flex: 0 1 auto;
+  align-self: center;
+  padding-block: 20px;
+}
+.ft-story-reader .ft-finish-content {
+  height: auto;
+}
+.ft-finish-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ft-folding-sheet {
+  pointer-events: none;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .ft-story-copy:not(.ft-finish-panel):not(.ft-quiz-sidebar) {
+    padding-block: 18px;
+  }
+  .ft-story-text {
+    font-size: clamp(18px, 2.4vw, 21px);
+  }
+  .ft-large-text .ft-story-text {
+    font-size: clamp(21px, 2.8vw, 24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-folding-sheet {
+    display: none;
+  }
+  .ft-quiz-confetti {
+    display: none;
+  }
+}
+
+/* Keep the outgoing sheet and its paper shading inside the same rounded edge. */
+.ft-folding-sheet > .ft-scene-image,
+.ft-folding-sheet::before,
+.ft-folding-sheet::after {
+  border-radius: inherit;
+}

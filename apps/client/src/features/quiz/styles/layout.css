@@ -1,0 +1,242 @@
+.fq-layout {
+  padding-left: max(52px, calc(var(--ft-notch-left, 0px) + 14px));
+  padding-right: max(14px, calc(var(--ft-notch-right, 0px) + 12px));
+}
+.fq-content {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.fq-content h1 {
+  text-align: center;
+  flex-shrink: 0;
+}
+.fq-answers {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.fq-answers button {
+  width: 75%;
+  align-self: center;
+}
+.fq-answers button:disabled:hover {
+  transform: none;
+}
+.fq-answer-copy {
+  color: inherit;
+}
+.fq-dots {
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.fq-open-question {
+  justify-content: center;
+}
+.fq-open-question .fq-answers {
+  display: none;
+}
+.fq-open-question h1 {
+  margin: 0;
+}
+.fq-story-title {
+  margin: 0;
+}
+.fq-next {
+  flex-shrink: 0;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .fq-layout {
+    grid-template-columns: minmax(0, 1.55fr) minmax(190px, 0.6fr);
+    gap: 12px;
+    padding: 0 max(14px, calc(var(--ft-notch-right, 0px) + 10px)) 0
+      max(58px, calc(var(--ft-notch-left, 0px) + 12px));
+  }
+  .fq-area,
+  .fq-sidebar {
+    border-radius: 0;
+  }
+  .fq-content {
+    width: min(78%, 540px);
+    padding: 18px 0 32px;
+  }
+  .fq-content h1 {
+    margin-bottom: 20px;
+    font-size: clamp(19px, 2.8vw, 25px);
+  }
+  .fq-answers {
+    gap: 13px;
+  }
+  .fq-answers button {
+    min-height: 46px;
+    padding: 8px 14px;
+    border-radius: 14px;
+    font-size: clamp(13px, 1.7vw, 16px);
+  }
+  .fq-sidebar {
+    gap: 7px;
+    padding: 14px;
+  }
+  .fq-cover {
+    border-radius: 15px;
+    flex-shrink: 0;
+    border: 3px solid #fff;
+    box-shadow: 0 3px 0 #c5ad73;
+  }
+  .fq-cover img {
+    max-height: 92px;
+    margin-top: 0;
+    box-shadow: none;
+  }
+  .fq-story-title {
+    font-size: 16px;
+    width: 100%;
+    padding-bottom: 9px;
+    border-bottom: 1px solid #d8bc78;
+  }
+  .fq-dots {
+    gap: 9px;
+    margin-top: calc(clamp(12px, 8vh, 32px) + 20px);
+  }
+  .fq-dots span {
+    width: 10.8px;
+    height: 10.8px;
+  }
+  .fq-next {
+    width: min(100%, 220px);
+    min-height: 43px;
+    height: 43px;
+    font-size: 14px;
+    margin-bottom: 0;
+  }
+  .fq-result h1 {
+    font-size: clamp(25px, 4vw, 34px);
+  }
+}
+@media (orientation: portrait) {
+  .fq-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 112px minmax(0, 1fr);
+    gap: 12px;
+    padding: max(
+        18px,
+        var(--ft-preview-safe-top, env(safe-area-inset-top, 0px))
+      )
+      16px 84px;
+  }
+  .fq-area {
+    grid-row: 2;
+    border-radius: 28px;
+  }
+  .fq-sidebar {
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 14px;
+    margin-left: 62px;
+    padding: 10px 16px;
+    border-radius: 28px;
+    overflow: visible;
+  }
+  .fq-story-title {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: left;
+    padding: 0 0 9px;
+  }
+  .fq-cover {
+    grid-column: 1;
+    grid-row: 1;
+    width: 96px;
+    height: 72px;
+    border-radius: 16px;
+  }
+  .fq-cover img {
+    height: 100%;
+    max-height: none;
+    aspect-ratio: auto;
+    margin: 0;
+  }
+  .fq-panel-close {
+    position: fixed;
+    top: calc(
+      max(18px, var(--ft-preview-safe-top, env(safe-area-inset-top, 0px))) +
+        31px
+    );
+    left: 16px;
+    width: 50px;
+    height: 50px;
+    margin: 0;
+  }
+  .fq-content {
+    width: 88%;
+    padding: 24px 0 64px;
+    transform: none;
+  }
+  .fq-content h1 {
+    margin-bottom: 28px;
+  }
+  .fq-answers button {
+    width: 100%;
+  }
+  .fq-sidebar .fq-dots {
+    display: none;
+  }
+  .fq-area > .fq-dots-mobile {
+    position: relative;
+    display: flex;
+    margin: 0;
+    padding: 12px 16px 20px;
+  }
+  .fq-sidebar .fq-next {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    width: min(calc(100% - 48px), 250px);
+    margin: 0;
+    transform: translateX(-50%);
+  }
+  .fq-sidebar .fq-next:hover:not(:disabled) {
+    transform: translateX(-50%);
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .fq-layout {
+    grid-template-rows: 90px minmax(0, 1fr);
+    padding-top: 12px;
+  }
+  .fq-panel-close {
+    top: 32px;
+  }
+  .fq-content h1 {
+    font-size: 22px;
+    margin-bottom: 16px;
+  }
+  .fq-answers {
+    gap: 10px;
+  }
+  .fq-answers button {
+    min-height: 46px;
+    padding: 6px 10px;
+    font-size: 15px;
+  }
+}
+
+/* On short screens keep the question clear of Exit. Long blocks start at
+   the top of the scroll area instead of being clipped above it. */
+@media (orientation: landscape) {
+  .fq-content, .fq-content.fq-open-question {
+    justify-content: safe center;
+  }
+  .fq-content h1, .fq-result .fq-kicker {
+    align-self: center;
+    max-width: calc(100% - 56px);
+    justify-self: center;
+  }
+}
+@media (orientation: landscape) and (max-height: 375px) {
+  .fq-content { padding: 14px 0; }
+  .fq-content:not(.fq-open-question) h1 { margin-bottom: 14px; }
+  .fq-answers { gap: 10px; }
+  .fq-answers button { width: 94%; min-height: 44px; padding: 6px 10px; gap: 8px; }
+  .fq-answers .fq-answer-letter { width: 28px; height: 28px; }
+  .fq-dots { margin-top: clamp(8px, 4vh, 15px); }
+}

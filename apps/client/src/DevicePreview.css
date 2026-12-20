@@ -131,6 +131,12 @@
   height: 126px;
   transform: translateY(-50%);
 }
+.dp-cutout-landscape[data-side='right'] {
+  left: auto;
+  right: 0;
+  transform: translateY(-50%) scaleX(-1);
+}
+.dp-island.dp-cutout-landscape[data-side='right'] { right: 11px; }
 .dp-home {
   position: absolute;
   z-index: 5;

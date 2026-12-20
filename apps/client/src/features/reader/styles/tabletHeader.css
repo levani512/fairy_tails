@@ -1,0 +1,96 @@
+/* Tablet reading headers use centered titles and opposite-side controls. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .ft-story-reader.ft-reader-shell > .ft-topbar { display: block; }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls {
+    display: contents;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-close-button,
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-settings-wrap,
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-play-button {
+    position: absolute;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-close-button {
+    left: 16.1px;
+    right: auto;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-settings-wrap {
+    left: 82.8px;
+    right: auto;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-play-button {
+    left: auto;
+    right: 16.1px;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-story-brand {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(100% - 310px);
+    margin: 0;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-story-header-title {
+    width: 100%;
+    max-width: 100%;
+    text-align: center;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-settings-panel {
+    left: 0;
+    right: auto;
+  }
+}
+
+@media (min-width: 700px) and (min-height: 600px) {
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls .ft-icon-button,
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls .ft-play-button {
+    width: 52.9px;
+    height: 52.9px;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-close-button svg { width: 25.3px; height: 25.3px; }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-settings-wrap > button svg { width: 24.15px; height: 24.15px; }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-play-button svg { width: 23px; height: 23px; }
+}
+/* Match tablet reading content's top gap to the Exit button's edge inset. */
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .ft-story-reader:not(.ft-watch-reader) > .ft-story-layout {
+    padding-top: 16.1px;
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) {
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls .ft-icon-button,
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls .ft-play-button {
+    width: 62.1px;
+    height: 62.1px;
+  }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-settings-wrap { left: 92px; }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-story-brand { width: calc(100% - 340px); }
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-utility-controls button svg {
+    width: 31.05px;
+    height: 31.05px;
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-portrait-navigation > .ft-page-controls {
+    transform: scale(1.2);
+    transform-origin: center;
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) {
+  .ft-story-reader.ft-reader-shell > .ft-topbar .ft-story-header-title {
+    font-size: clamp(29.9px, 3.22vw, 36.8px);
+  }
+  .ft-story-reader:not(.ft-watch-reader) > .ft-portrait-navigation > .ft-page-controls {
+    position: absolute;
+    left: 50%;
+    top: calc((100% + var(--ft-story-panel-bottom, 80%)) / 2);
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+
+  .ft-story-reader:not(.ft-watch-reader) > .ft-story-layout {
+    padding-top: 16.1px;
+  }
+}

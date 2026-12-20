@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useForm, useFormFields } from '@payloadcms/ui';
+import { useDocumentInfo, useForm, useFormFields } from '@payloadcms/ui';
 import type { UIFieldClientComponent } from 'payload';
 import { loadVoices, request } from './NarrationWorkflow';
 import { currentNarrationTarget, narrationTargets } from '../bulk-narration';
@@ -22,6 +22,9 @@ const sleep = (ms: number, signal: AbortSignal) =>
   });
 
 export const StoryNarration: UIFieldClientComponent = () => {
+  const { id: storyId } = useDocumentInfo();
+  const activeStory = useRef(storyId);
+  activeStory.current = storyId;
   const form = useForm();
   const latestForm = useRef(form);
   latestForm.current = form;
@@ -92,6 +95,10 @@ export const StoryNarration: UIFieldClientComponent = () => {
     setErrors([]);
     setSkipped([]);
     try {
+      if (!storyId)
+        throw new Error(
+          'Save the story before running narration for all pages.',
+        );
       const phases: ('generate' | 'sync')[] =
         mode === 'generate' ? ['generate', 'sync'] : ['sync'];
       for (const phase of phases) {
@@ -108,55 +115,46 @@ export const StoryNarration: UIFieldClientComponent = () => {
         ]);
         for (const [position, target] of selection.targets.entries()) {
           if (signal.aborted || !mounted.current) break;
-          if (currentLanguage.current !== sourceLanguage)
+          if (
+            activeStory.current !== storyId ||
+            currentLanguage.current !== sourceLanguage
+          )
             throw new Error(
               'Default language changed. Stopped to avoid assigning narration to the wrong language.',
             );
           const message = `${position + 1}/${selection.targets.length} · ${target.label}`;
           try {
+            const batch = {
+              storyId,
+              pageId: target.id,
+              language: sourceLanguage,
+              previousAudioId: target.audioId,
+            };
             currentNarrationTarget(pages(), target);
             if (phase === 'generate') {
               setProgress(`Generating ${message}`);
-              const response = await request(
-                'generate',
-                { text: target.text, voiceId: voice },
-                signal,
-              );
-              const blob = await response.blob();
-              currentNarrationTarget(pages(), target);
-              setProgress(`Saving audio · ${message}`);
-              const upload = new FormData();
-              upload.append(
-                'file',
-                blob,
-                `narration-${target.id}-${Date.now()}.mp3`,
-              );
-              upload.append(
-                '_payload',
-                JSON.stringify({
-                  alt: `Narration: ${target.text.slice(0, 80)}`,
-                }),
-              );
-              const saved = await fetch('/api/media', {
-                method: 'POST',
-                body: upload,
-                signal,
-              });
-              const result = await saved.json();
-              if (!saved.ok || !result.doc?.id)
-                throw new Error(
-                  result.errors?.[0]?.message ??
-                    'Could not save generated audio.',
-                );
+
+              const result = await (
+                await request(
+                  'generate',
+                  { text: target.text, voiceId: voice, batch },
+                  signal,
+                )
+              ).json();
+              if (!result.id)
+                throw new Error('Could not save generated audio.');
               if (signal.aborted || !mounted.current) break;
-              if (currentLanguage.current !== sourceLanguage)
+              if (
+                activeStory.current !== storyId ||
+                currentLanguage.current !== sourceLanguage
+              )
                 throw new Error(
                   'Language changed. Audio is saved in Media but was not assigned.',
                 );
               const index = currentNarrationTarget(pages(), target);
               assign(index, {
                 voiceId: voice,
-                narration: result.doc.id,
+                narration: result.id,
                 timings: [],
                 syncState: null,
                 durationMs: 0,
@@ -174,7 +172,9 @@ export const StoryNarration: UIFieldClientComponent = () => {
                 const media = await response.json();
                 if (media.processing === 'error')
                   throw new Error(
-                    media.processingError || 'Audio processing failed.',
+                    'Audio processing failed. Check Media record ' +
+                      target.audioId +
+                      '.',
                   );
                 if (media.processing === 'ready' && media.durationMs > 0) break;
                 if (Date.now() >= deadline)
@@ -183,19 +183,25 @@ export const StoryNarration: UIFieldClientComponent = () => {
                   );
                 await sleep(1500, signal);
               }
-              if (currentLanguage.current !== sourceLanguage)
+              if (
+                activeStory.current !== storyId ||
+                currentLanguage.current !== sourceLanguage
+              )
                 throw new Error('Default language changed.');
               currentNarrationTarget(pages(), target);
               setProgress(`Syncing ${message}`);
               const result = await (
                 await request(
                   'sync',
-                  { text: target.text, audioId: target.audioId },
+                  { text: target.text, audioId: target.audioId, batch },
                   signal,
                 )
               ).json();
               if (signal.aborted || !mounted.current) break;
-              if (currentLanguage.current !== sourceLanguage)
+              if (
+                activeStory.current !== storyId ||
+                currentLanguage.current !== sourceLanguage
+              )
                 throw new Error('Default language changed.');
               const index = currentNarrationTarget(pages(), target);
               assign(index, {
@@ -207,6 +213,11 @@ export const StoryNarration: UIFieldClientComponent = () => {
             completed++;
           } catch (e) {
             if (signal.aborted || !mounted.current) break;
+            if (
+              e instanceof Error &&
+              /quota|insufficient credits|exceeds your API key/i.test(e.message)
+            )
+              throw new Error(target.label + ' — ' + e.message);
             failed++;
             setErrors((previous) => [
               ...previous,

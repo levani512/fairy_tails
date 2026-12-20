@@ -1,10 +1,17 @@
-# Fairytails
+# FairyTails
 
-A working first implementation of a children's story library: a Payload CMS, PostgreSQL, and one Expo application for the browser and native targets. The reader includes narrated pages, word highlighting, independent animation replay, Favorites, regional access rules, and verified offline downloads.
+FairyTails is a children's story library with a Payload CMS, PostgreSQL and an Expo reader. The maintained reader is the **web app**. The [Android WebView test build](docs/ANDROID_TEST_BUILD.md) packages that same interface and supports a separate staging installation. The earlier native player and Unity integration are experimental. Payments and production Unity subscription verification remain unfinished.
 
-**This is an incremental release, not a completed production launch.** See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the original release notes and [Parental Center](docs/PARENTAL_CENTER.md) for the newer profiles, quiz statistics, and sign-in setup. Payments and production Unity subscription verification remain unfinished.
+- [Editorial recovery](docs/EDITORIAL_RECOVERY.md) covers interrupted narration batches, media processing and backups.
+- [Family data and recovery](docs/PRIVACY.md) describes device storage, account sync, removal and recovery. See [Parental Center](docs/PARENTAL_CENTER.md) for provider setup.
+- [Wi-Fi testing](docs/WIFI_TESTING.md) covers local iPhone and iPad access. Database contents, uploaded media and secrets stay outside Git.
+- [Original implementation notes](IMPLEMENTATION_STATUS.md) describe the initial release.
 
-For iPhone/iPad testing on the same local network, see [Wi-Fi testing](docs/WIFI_TESTING.md). Uploading this repository to GitHub does not deploy the website; your database, uploaded media, and secrets are intentionally excluded.
+## Resume an existing local workspace
+
+Run `pnpm dev` from the repository root. It starts the local database on port 55432 if needed, then the [admin panel](http://localhost:3000/admin), one media processor and the [lobby](http://localhost:8081). Stop separately started backend, frontend and worker processes first. Ctrl+C stops the services started by this command. An independently started database stays running.
+
+Keep existing data and environment files. Skip the first-time migration and seed commands when the database is already initialized.
 
 ## Requirements
 
@@ -13,9 +20,7 @@ For iPhone/iPad testing on the same local network, see [Wi-Fi testing](docs/WIFI
 - PostgreSQL 17+ through Docker, an existing server, or the optional workspace-local runtime below.
 - Demo narration is generated locally with eSpeak NG; no external credentials are required. Windows System.Speech is an optional English voice alternative (`./scripts/narrate.ps1`). See [demo asset notes](docs/DEMO_ASSETS.md).
 
-## Local setup (PowerShell, repository root)
-
-**This workspace is already seeded.** To resume it, run **`pnpm dev`** (or `node scripts/start-local.mjs`). This starts the local database, backend, frontend, and audio/video processor together. It reuses an already-running database on port 55432, waits for the backend to initialize, and stops the stack if a service fails so processing cannot silently disappear. Stop existing manually started backend/frontend/worker processes before using this command; do not run a separate media worker alongside it. Ctrl+C stops the services started by this command. The steps below are for a fresh installation. Do not apply initial migrations again to the existing development schema.
+## First setup (PowerShell, repository root)
 
 ```powershell
 pnpm install
@@ -60,9 +65,9 @@ CMS (`apps/cms/.env`): `DATABASE_URL`, random `PAYLOAD_SECRET`, `SERVER_URL`, `C
 
 Client (`apps/client/.env`): `EXPO_PUBLIC_API_URL=http://localhost:3000/api/v1`. For a physical device, use the development machine's LAN hostname/address and deliberately bind the CMS to that interface. These public variables must never contain secrets.
 
-S3/R2: see `apps/cms/.env.example`. Configure a **private** bucket, permitted client origins for GET/Range, and the server's credentials. Uploads use Payload's storage adapter; authorized delivery redirects to 120-second signed URLs. Object-storage processing and CDN integration still need deployment validation. Local development requires no cloud account.
+S3/R2: see `apps/cms/.env.example`. Configure a **private** bucket, permitted client origins for GET/Range, and the server's credentials. Uploads use Payload's storage adapter; authorized delivery redirects to 120-second signed URLs. The bundled worker requires a shared local media directory and rejects S3 storage. See the [worker notes](docs/EDITORIAL_RECOVERY.md) before deploying. Local development requires no cloud account.
 
-## Native development
+## Optional native development (experimental)
 
 ```powershell
 pnpm dev:mobile
@@ -112,5 +117,18 @@ scripts               Local database, demo generation, preview server
 tests                 Domain, access, playback, and download tests
 docs                  API and operational notes
 ```
+
+### Where to make changes
+
+| Area | Entry point | Related code |
+| --- | --- | --- |
+| Lobby | [Home route](apps/client/app/index.tsx) | [Catalog, filters, downloads and story details](apps/client/src/features/lobby) |
+| Story reader | [Player](apps/client/src/Player.tsx) | [Loading, reading progress, page turns, narration and playback](apps/client/src/features/reader) |
+| Quiz | [StoryQuiz](apps/client/src/StoryQuiz.tsx) | [Question order, answer feedback and attempt recording](apps/client/src/features/quiz/useQuizSession.ts) |
+| Parental Center | [ParentCenter](apps/client/src/ParentCenter.tsx) | [Parent gate, account, child editor and progress](apps/client/src/features/family) |
+| Admin | [Collection registration](apps/cms/src/collections.ts) | [Collection definitions, field builders and publication hooks](apps/cms/src/collections) |
+| Content API | [Story conversion](apps/cms/src/content.ts) | [Media resolution, summaries, manifests and delivery URLs](apps/cms/src/content) |
+
+The [reader](apps/client/src/StoryDesign.css) and [quiz](apps/client/src/QuizDesign.css) import their web styles in cascade order. Both use the same [colors and fonts](apps/client/src/designTokens.css). Check layout changes in portrait and landscape for both phone and tablet.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [CONTENT_WORKFLOW.md](CONTENT_WORKFLOW.md), and [docs/API.md](docs/API.md).

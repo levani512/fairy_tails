@@ -4,6 +4,7 @@ export function devicePreviewConfig(
   device: PreviewDevice,
   landscape: boolean,
   cutout: PreviewCutout,
+  side: 'left' | 'right' = 'left',
 ) {
   const phone = device === 'iphone';
   const portraitWidth = phone ? (cutout === 'island' ? 393 : 390) : 820;
@@ -16,9 +17,9 @@ export function devicePreviewConfig(
     radius: phone ? 47 : 22,
     insets: {
       top: phone ? (landscape ? 0 : notchInset) : 24,
-      right: 0,
+      right: phone && landscape && side === 'right' ? notchInset : 0,
       bottom: phone ? (landscape ? 21 : 34) : 20,
-      left: phone && landscape ? notchInset : 0,
+      left: phone && landscape && side === 'left' ? notchInset : 0,
     },
   };
 }

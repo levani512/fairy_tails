@@ -1,10 +1,10 @@
 import type { Payload } from 'payload';
 import { resolve, basename } from 'node:path';
-import { mkdir, unlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, unlink, rmdir } from 'node:fs/promises';
 import { backupOriginal } from './original-backup';
 import { spawn } from 'node:child_process';
 import ffmpeg from 'ffmpeg-static';
-async function encode(args: string[]) {
+async function runEncoder(args: string[]) {
   if (!ffmpeg) throw new Error('FFmpeg is not installed for this platform');
   return new Promise<string>((ok, fail) => {
     let log = '';
@@ -39,16 +39,34 @@ export async function processMedia(
     alt: string;
   },
   cmsDirectory: string,
+  checkpoint: string,
+  ensureCurrent: () => Promise<void>,
+  encode = runEncoder,
 ) {
   if (!job.filename) throw new Error('Original upload missing');
   const video = job.mimeType?.startsWith('video/'),
     input = resolve(cmsDirectory, 'media', basename(job.filename)),
-    temporary = resolve(cmsDirectory, '../../.local/media-jobs'),
-    output = resolve(temporary, `${job.id}-processed.${video ? 'mp4' : 'wav'}`),
-    posterFile = resolve(temporary, `${job.id}-poster.webp`);
-  await mkdir(temporary, { recursive: true });
-  const originalFilename = await backupOriginal(input, resolve(cmsDirectory, 'media'), job.id);
+    root = resolve(cmsDirectory, '../../.local/media-jobs');
+  await mkdir(root, { recursive: true });
+  // A killed encoder may leave partial output. Each attempt gets new files.
+  const temporary = await mkdtemp(resolve(root, job.id + '-'));
+  const output = resolve(
+    temporary,
+    job.id + '-processed.' + (video ? 'mp4' : 'wav'),
+  );
+  const posterFile = resolve(temporary, job.id + '-poster.webp');
   try {
+    const saved = await payload.kv.get<{
+      originalFilename: string;
+      generatedPoster?: number;
+    }>(checkpoint);
+    const originalFilename =
+      saved?.originalFilename ??
+      (await backupOriginal(input, resolve(cmsDirectory, 'media'), job.id));
+    if (!saved) {
+      await ensureCurrent();
+      await payload.kv.set(checkpoint, { originalFilename });
+    }
     const log = await encode(
       video
         ? [
@@ -74,9 +92,10 @@ export async function processMedia(
         ? (Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3])) *
           1000
         : undefined;
-    let generatedPoster: number | undefined;
-    if (video) {
+    let generatedPoster = saved?.generatedPoster;
+    if (video && !generatedPoster) {
       await encode(['-i', output, '-frames:v', '1', posterFile]);
+      await ensureCurrent();
       const poster = await payload.create({
         collection: 'media',
         filePath: posterFile,
@@ -88,7 +107,9 @@ export async function processMedia(
         context: { processed: true },
       });
       generatedPoster = Number(poster.id);
+      await payload.kv.set(checkpoint, { originalFilename, generatedPoster });
     }
+    await ensureCurrent();
     await payload.update({
       collection: 'media',
       id: job.id,
@@ -105,5 +126,6 @@ export async function processMedia(
   } finally {
     await unlink(output).catch(() => {});
     await unlink(posterFile).catch(() => {});
+    await rmdir(temporary).catch(() => {});
   }
 }

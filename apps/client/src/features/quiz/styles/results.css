@@ -1,0 +1,44 @@
+/* A shared, scrollable results column. Each row can grow with its text. */
+.fq-result {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  width: min(82%, 560px);
+  margin: 0 auto;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  grid-auto-rows: minmax(min-content, 1fr);
+  gap: 12px;
+  place-items: center;
+  text-align: center;
+  padding: 24px 0;
+}
+.fq-result > * {
+  margin: 0;
+}
+
+.fq-result h1 {
+  color: #4e3f34;
+  font-family: var(--ft-story-font);
+  font-size: clamp(30px, 4vw, 46px);
+  line-height: 1.05;
+}
+.fq-result .fq-kicker {
+  color: #4f873d;
+  font-size: clamp(25px, 3.2vw, 40px);
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.fq-result p {
+  color: #71675e;
+  font-size: 17px;
+}
+
+.fq-result p strong {
+  color: #a34e38;
+  font-size: 21px;
+}

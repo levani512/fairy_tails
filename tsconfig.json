@@ -10,6 +10,12 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["packages/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"],
+  "include": [
+    "packages/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.ts",
+    "workers/**/*.ts",
+    "apps/cms/src/payload-types.ts"
+  ],
   "exclude": ["node_modules"]
 }

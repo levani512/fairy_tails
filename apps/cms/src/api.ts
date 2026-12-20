@@ -10,13 +10,16 @@ import {
 import {
   authorize,
   catalog,
+  catalogFromIndex,
+  type CatalogRow,
   decision,
   preview,
   resolveVariant,
   type AccessContext,
 } from '../../../packages/access/src/index';
 export interface Repository {
-  stories(): Promise<Story[]>;
+  stories(id?: string | string[]): Promise<Story[]>;
+  catalogIndex?(): Promise<CatalogRow[]>;
   homes(): Promise<HomeVariant[]>;
   tags(): Promise<Tag[]>;
 }
@@ -47,19 +50,23 @@ export async function apiData(
     return (await repo.tags()).sort(
       (a, b) => a.order - b.order || a.id.localeCompare(b.id),
     );
-  const [stories, homes] = await Promise.all([repo.stories(), repo.homes()]);
-  if (path === 'home')
-    return catalog(stories, homes, c, {
-      ...q,
-      tags: q.tags?.split(',').filter(Boolean),
-    });
+  if (path === 'home') {
+    const query = { ...q, tags: q.tags?.split(',').filter(Boolean) };
+    if (repo.catalogIndex) {
+      const [index, homes] = await Promise.all([repo.catalogIndex(), repo.homes()]);
+      return catalogFromIndex(index, homes, c, query, (ids) => repo.stories(ids));
+    }
+    const [stories, homes] = await Promise.all([repo.stories(), repo.homes()]);
+    return catalog(stories, homes, c, query);
+  }
   const match =
     /^(?:stories\/([^/]+)\/(preview|manifest|download-manifest)|access\/stories\/([^/]+))$/.exec(
       path,
     );
   if (!match) throw new DomainError('NOT_FOUND', 'Endpoint not found', 404);
-  const id = match[1] ?? match[3],
-    s = stories.find((s) => s.id === id);
+  const id = match[1] ?? match[3];
+  const [stories, homes] = await Promise.all([repo.stories(id), repo.homes()]);
+  const s = stories.find((s) => s.id === id);
   if (!s) throw new DomainError('NOT_FOUND', 'Story not found', 404);
   const v = resolveVariant(homes, c);
   if (match[3]) return decision(s, v, c);

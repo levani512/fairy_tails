@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   catalog,
+  catalogFromIndex,
+  preview,
   authorize,
   resolveVariant,
   decision,
@@ -15,6 +17,7 @@ import {
 } from '../packages/shared/src/index';
 import {
   activeWord,
+  playbackPause,
   textSegments,
   CueTimeline,
   nextPage,
@@ -81,6 +84,93 @@ const context: AccessContext = {
   premium: false,
   language: 'en',
 };
+it('keeps a manual pause across backgrounding but resumes an uninterrupted session', () => {
+  const playing = { manual: false, inactive: false };
+  const paused = playbackPause(playing, 'toggle');
+  const away = playbackPause(paused, 'background');
+  expect(away).toEqual({ manual: true, inactive: true });
+  expect(playbackPause(away, 'foreground')).toEqual(paused);
+  expect(
+    playbackPause(playbackPause(playing, 'background'), 'foreground'),
+  ).toEqual(playing);
+  expect(playbackPause(paused, 'replay')).toEqual(playing);
+});
+describe('catalog summaries', () => {
+  it('reports quiz availability and page count for the selected language', () => {
+    const book = structuredClone(story);
+    book.translations.es = structuredClone(book.translations.en!);
+    book.translations.es.manifest.quiz = [
+      { question: '¿Por qué?', answers: [] },
+    ];
+    expect(preview(book, home, context)).toMatchObject({
+      hasQuiz: false,
+      pageCount: 1,
+    });
+    expect(preview(book, home, { ...context, language: 'es' })).toMatchObject({
+      hasQuiz: true,
+    });
+  });
+  it('loads one ordered page plus lookahead, preserving filtering and access across cursors', async () => {
+    const books = Array.from({ length: 30 }, (_, i) => ({
+      ...story,
+      id: String(i),
+    }));
+    books[1].status = 'draft';
+    books[2].maxAge = 2;
+    books[3].tags = [];
+    books[4].translations = {};
+    const variant: HomeVariant = {
+      ...home,
+      exclude: ['0'],
+      entries: [{ storyId: '29', featured: true, order: 0, access: 'premium' }],
+    };
+    const loaded: string[][] = [];
+    const repo = {
+      homes: async () => [variant],
+      catalogIndex: async () => books,
+      stories: async (ids?: string | string[]) => {
+        if (!Array.isArray(ids)) throw new Error('Unexpected full scan');
+        loaded.push(ids);
+        return books.filter((book) => ids.includes(book.id)).reverse();
+      },
+      tags: async () => [],
+    };
+    const url = new URL('https://example.test/home?age=3&tags=magic');
+    const query = { age: 3, tags: ['magic'] };
+    const first = catalog(books, [variant], context, query);
+    expect(await apiData('home', url, repo, context)).toEqual(first);
+    expect(first.items[0]).toMatchObject({ id: '29', locked: true });
+    expect(loaded[0]).toHaveLength(11);
+    expect(loaded[0].some((id) => Number(id) < 5)).toBe(false);
+    const cursor = first.nextCursor!;
+    url.searchParams.set('cursor', cursor);
+    expect(await apiData('home', url, repo, context)).toEqual(
+      catalog(books, [variant], context, { ...query, cursor }),
+    );
+    expect(loaded[1]).toHaveLength(11);
+  });
+  it('fills gaps when a translation fails validation during hydration', async () => {
+    const index = ['a', 'b', 'c'].map((id) => ({ ...story, id }));
+    const hydrate = async (ids: string[]) =>
+      index
+        .filter((book) => ids.includes(book.id))
+        .map((book) =>
+          book.id === 'a' ? { ...book, translations: {} } : book,
+        );
+    const page = await catalogFromIndex(
+      index,
+      [home],
+      context,
+      { limit: 1 },
+      hydrate,
+    );
+    expect(page.items.map((item) => item.id)).toEqual(['b']);
+    expect(page.nextCursor).toBe('b');
+    await expect(
+      catalogFromIndex(index, [home], context, { cursor: 'missing' }, hydrate),
+    ).rejects.toThrow(/reload/);
+  });
+});
 describe('content validation', () => {
   it('authorizes distinct media records with identical content hashes', () => {
     const copy = structuredClone(story);

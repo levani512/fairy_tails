@@ -10,7 +10,7 @@ export function StoryPublicationError() {
     <div role="alert" className="story-publication-error">
       <strong>Story could not be published</strong>
       <p>{field.errorMessage}</p>
-      <p>Fix this issue, or choose Draft to save your work.</p>
+      <p>Fix the listed issues before publishing.</p>
     </div>
   );
 }

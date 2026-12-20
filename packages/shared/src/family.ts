@@ -13,6 +13,7 @@ export const childIcons = [
 ] as const;
 export const childSchema = z.object({
   id: z.string().uuid(),
+  revision: z.number().int().nonnegative().optional(),
   name: z.string().trim().min(1).max(40),
   icon: z.enum(childIcons),
   age: z.number().int().min(1).max(17),
@@ -23,6 +24,7 @@ export const childSchema = z.object({
     .record(z.string(), z.number().int().nonnegative())
     .optional(),
   completedStories: z.array(z.string()).optional(),
+  inProgress: z.array(z.string()).optional(),
 });
 export type Child = z.infer<typeof childSchema>;
 export const quizAttemptSchema = z.object({

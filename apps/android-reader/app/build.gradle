@@ -5,7 +5,11 @@ android {
     compileSdk 37
     // Expo bundles live under _expo; Android's default asset filter skips _ directories.
     androidResources { ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~' }
+    buildFeatures { buildConfig = true }
     defaultConfig {
+        def host = System.getenv('FAIRYTAILS_READER_HOST') ?: 'fairy-tails-1.onrender.com'
+        buildConfigField 'String', 'FRONTEND_HOST', '"' + host + '"'
+        if (System.getenv('FAIRYTAILS_STAGING') == 'true') applicationIdSuffix '.staging'
         applicationId 'com.bebi.fairytails'
         minSdk 26
         targetSdk 37

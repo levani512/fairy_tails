@@ -7,7 +7,7 @@ const directory = () => {
   d.create({ idempotent: true, intermediates: true });
   return d;
 };
-const file = (a: Asset) =>
+const file = (a: Pick<Asset, 'hash' | 'mime'>) =>
   new File(
     directory(),
     `${a.hash}.${a.mime.startsWith('video') ? 'mp4' : a.mime.startsWith('audio') ? 'wav' : 'webp'}`,

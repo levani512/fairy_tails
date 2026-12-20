@@ -1,0 +1,125 @@
+.fq-sidebar {
+  align-items: center;
+  justify-content: flex-start;
+  gap: clamp(15px, 2.5vh, 24px);
+  overflow-y: auto;
+  padding: clamp(20px, 3.5vh, 34px);
+  text-align: center;
+}
+
+.fq-cover {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 3px solid #fff;
+  box-shadow: 0 3px 0 #c5ad73;
+}
+
+.fq-cover img {
+  display: block;
+  width: 100%;
+  max-height: 185px;
+  aspect-ratio: 1.85;
+  margin-top: 0;
+  border-color: transparent;
+  border-style: none;
+  object-fit: cover;
+  box-shadow: none;
+}
+
+.fq-story-title {
+  padding-top: 12px;
+  padding-bottom: 9px;
+  width: 100%;
+  border-bottom: 1px solid #d8bc78;
+  color: #ad4938;
+  font-family: var(--ft-story-font);
+  font-size: clamp(18px, 1.8vw, 23px);
+  font-weight: 700;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: center;
+}
+
+.fq-dots {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 52px;
+}
+
+.fq-dots span {
+  display: block;
+  width: 14.4px;
+  height: 14.4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #e8d8b4;
+  transition:
+    transform 150ms ease,
+    background 150ms ease;
+}
+
+.fq-dots span.active {
+  transform: scale(1.2);
+  background: #e28b32;
+}
+
+.fq-dots span.done {
+  background: #77b67c;
+}
+
+.fq-dots-mobile {
+  display: none;
+}
+
+.fq-next {
+  display: flex;
+  width: min(100%, 250px);
+  height: 56px;
+  min-height: 54px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 15px;
+  margin-bottom: -18px;
+  border: 0;
+  border-radius: 16px;
+  color: #70452f;
+  background: #f3c981;
+  box-shadow: 0 4px 0 #d5a75c;
+  font-size: 17px;
+  font-weight: 850;
+  margin-top: 8px;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.fq-next:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #d5a75c;
+}
+
+.fq-next:disabled {
+  cursor: not-allowed;
+  color: #a5947d;
+  background: #f2e1c2;
+  box-shadow: 0 4px 0 #ddc9a7;
+}
+
+.fq-exit {
+  border: 0;
+  margin-top: 10px;
+  color: #8c765f;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
